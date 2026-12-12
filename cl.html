@@ -22,6 +22,7 @@
     box-sizing: border-box;
     user-select: none;
     -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
   }
 
   html, body {
@@ -337,14 +338,15 @@
     gap: var(--board-gap);
     background: var(--panel-border);
     padding: calc(var(--board-gap) + 1px);
-    border-radius: clamp(8px, 1vmin, 12px);
+    border-radius: 2px;
+    position: relative;
   }
 
   .cell {
     width: var(--cell-size);
     height: var(--cell-size);
     background: var(--cell-bg);
-    border-radius: clamp(4px, 0.6vmin, 8px);
+    border-radius: 0;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -353,25 +355,31 @@
     transition: background 0.12s;
   }
 
-  .cell:hover {
-    background: var(--cell-hover);
+  /* Hover only on cells with a ball, and only on devices with a real pointer */
+  @media (hover: hover) and (pointer: fine) {
+    .cell.has-ball:hover:not(.selected) {
+      background: var(--cell-hover);
+    }
   }
 
   .cell.selected {
-    background: #1e3a5f;
-    box-shadow: inset 0 0 0 2px var(--accent);
+    background: #415f87;
+    /* box-shadow: inset 0 0 0 2px var(--accent); */
   }
 
   .cell.invalid-flash {
-    animation: invalidFlash 0.3s ease;
+    box-shadow: inset 0 0 0 3px rgba(239, 68, 68, 0.8);
   }
 
   .ball {
-    width: 78%;
-    height: 78%;
+    width: 92%;
+    height: 92%;
     border-radius: 50%;
-    box-shadow: inset -5px -5px 10px rgba(0, 0, 0, 0.45),
-                inset 4px 4px 8px rgba(255, 255, 255, 0.38),
+    /* Lift balls above the path overlay (which sits above the cells) */
+    position: relative;
+    z-index: 3;
+    box-shadow: inset -4px -4px 9px rgba(0, 0, 0, 0.45),
+                inset 3px 3px 7px rgba(255, 255, 255, 0.38),
                 0 2px 6px rgba(0, 0, 0, 0.55);
     pointer-events: none;
   }
@@ -385,38 +393,50 @@
   .c-violet    { background: radial-gradient(circle at 30% 30%, #f0abfc 0%, #a855f7 52%, #581c87 100%); }
   .c-yellow    { background: radial-gradient(circle at 30% 30%, #fef9c3 0%, #facc15 52%, #854d0e 100%); }
 
-  .ball.selected-bounce {
-    animation: bounce 0.55s ease-in-out infinite alternate;
-  }
-
+  /* Balls appear and disappear by growing/shrinking in the center of the cell.
+     No bounce, no translation, no brightness flashes. */
   .ball.appear {
-    animation: ballAppear 0.26s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    animation: ballAppear 0.46s ease-out both;
   }
 
   .ball.disappear {
-    animation: ballDisappear 0.28s ease-in forwards;
-  }
-
-  @keyframes bounce {
-    from { transform: translateY(2px) scale(0.97); }
-    to   { transform: translateY(-4px) scale(1.05); }
+    animation: ballDisappear 0.42s ease-in both;
   }
 
   @keyframes ballAppear {
-    0%   { transform: scale(0); opacity: 0; }
-    75%  { transform: scale(1.12); opacity: 1; }
-    100% { transform: scale(1); opacity: 1; }
+    from { transform: scale(0); }
+    to   { transform: scale(1); }
   }
 
   @keyframes ballDisappear {
-    0%   { transform: scale(1); opacity: 1; filter: brightness(1); }
-    40%  { transform: scale(1.22); opacity: 0.95; filter: brightness(1.6); }
-    100% { transform: scale(0); opacity: 0; filter: brightness(2); }
+    from { transform: scale(1); }
+    to   { transform: scale(0); }
   }
 
-  @keyframes invalidFlash {
-    0%, 100% { background: var(--cell-bg); }
-    50%      { background: rgba(239, 68, 68, 0.45); }
+  /* Path travelled by the moved ball (drawn instead of animating the ball) */
+  .path-layer {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    overflow: visible;
+    /* Cells are positioned, so without a positive z-index they paint over
+       the overlay and the line is only visible in the gaps. */
+    z-index: 2;
+  }
+
+  .path-line {
+    fill: none;
+    stroke: rgba(56, 189, 248, 0.9);
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    opacity: 0;
+    transition: opacity 0.22s ease-out;
+  }
+
+  .path-line.visible {
+    opacity: 1;
   }
 
   /* Fixed height + min-width/width:0 ensures zero layout jump on text changes */
@@ -437,6 +457,66 @@
   .status-bar.gameover {
     color: #fca5a5;
     font-weight: 700;
+  }
+
+  /* Mobile full-width board. */
+
+  @media (max-width: 640px) {
+    :root,
+    body.has-counts {
+      --board-gap: 2px;
+      /* 9 cells + 8 gaps + the board's own padding == full viewport width */
+      --cell-size: calc(
+        (100vw - 2 * (var(--board-gap) + 1px) - 8 * var(--board-gap)) / 9
+      );
+    }
+
+    html,
+    body {
+      width: 100%;
+      min-height: 100dvh;
+    }
+
+    body {
+      display: block;
+      padding: 0;
+      background: var(--bg);
+    }
+
+    .game-wrapper {
+      width: 100%;
+      max-width: none;
+      min-height: 100dvh;
+      padding: 0;
+      border: 0;
+      border-radius: 0;
+      box-shadow: none;
+      gap: 8px;
+    }
+
+    /* Extra breathing room between the buttons and the board to avoid
+       misclicks near the top edge of the board. */
+    .controls {
+      margin-bottom: 8px;
+    }
+
+    /* The board itself goes edge to edge; everything else keeps a small gutter. */
+    .board-container,
+    .board {
+      width: 100%;
+    }
+
+    .header {
+      padding-top: 8px;
+    }
+
+    .header,
+    .controls,
+    .count-bar,
+    .status-bar {
+      padding-left: 8px;
+      padding-right: 8px;
+    }
   }
 </style>
 </head>
@@ -468,7 +548,7 @@
       <button id="undoBtn" title="Undo last move (Ctrl+Z)">Undo</button>
       <button id="newGameBtn">New Game</button>
       <button id="autoplayBtn" class="primary">Autoplay</button>
-      <select id="speedSelect" title="Autoplay speed">
+      <select id="speedSelect" title="Animation and autoplay speed">
         <option value="normal">Normal</option>
         <option value="fast">Fast</option>
         <option value="turbo">Turbo</option>
@@ -504,11 +584,13 @@
   </div>
 
   <div class="board-container">
-    <div class="board" id="board"></div>
+    <div class="board" id="board">
+      <svg class="path-layer" id="pathLayer" aria-hidden="true"></svg>
+    </div>
   </div>
 
   <div class="count-bar" id="countBar" hidden></div>
-  
+
   <div class="status-bar" id="statusBar">Select a ball and click an empty square with a clear path.</div>
 </div>
 
@@ -541,6 +623,7 @@
 
   // DOM references
   const boardEl = document.getElementById('board');
+  const pathLayer = document.getElementById('pathLayer');
   const nextBallsEl = document.getElementById('nextBalls');
   const scoreValEl = document.getElementById('scoreVal');
   const bestValEl = document.getElementById('bestVal');
@@ -572,6 +655,7 @@
   let animToken = 0;
   let autoplayActive = false;
   let autoplayTimer = null;
+  const invalidTimers = new Map();
 
   try {
     bestScore = parseInt(localStorage.getItem('colorLinesBest') || '0', 10) || 0;
@@ -674,17 +758,30 @@
   }
 
   function renderBoard(appearSet = null, disappearSet = null) {
+    const timings = getAnimTimings();
+    // Balls appear one after another; cleared balls disappear all at once.
+    const appearDelay = appearSet
+      ? new Map([...appearSet].map((idx, k) => [idx, k * timings.appearStagger]))
+      : null;
+
     for (let i = 0; i < CELLS; i++) {
       const cell = cellEls[i];
       cell.classList.toggle('selected', i === selectedIdx);
+      cell.classList.toggle('has-ball', board[i] !== null);
       cell.innerHTML = '';
       const c = board[i];
       if (c !== null) {
         const ball = document.createElement('div');
         ball.className = `ball c-${COLORS[c]}`;
-        if (i === selectedIdx) ball.classList.add('selected-bounce');
-        if (appearSet && appearSet.has(i)) ball.classList.add('appear');
-        if (disappearSet && disappearSet.has(i)) ball.classList.add('disappear');
+        if (appearDelay && appearDelay.has(i)) {
+          ball.classList.add('appear');
+          ball.style.animationDuration = timings.appear + 'ms';
+          ball.style.animationDelay = appearDelay.get(i) + 'ms';
+        }
+        if (disappearSet && disappearSet.has(i)) {
+          ball.classList.add('disappear');
+          ball.style.animationDuration = timings.disappear + 'ms';
+        }
         cell.appendChild(ball);
       }
     }
@@ -748,12 +845,59 @@
     return new Promise(resolve => setTimeout(resolve, ms));
   }
 
+  // Timings are shared by manual and autoplay play. "Normal" is deliberately
+  // slow and sequential; spawned balls grow one after another, cleared balls
+  // shrink together, and the moved ball is not animated step-by-step (a path
+  // line is drawn instead).
   function getAnimTimings() {
-    if (!autoplayActive) return { step: 22, appear: 260, disappear: 280, autoDelay: 0 };
     const mode = speedSelect.value;
-    if (mode === 'turbo')  return { step: 0,  appear: 60,  disappear: 70,  autoDelay: 25 };
-    if (mode === 'fast')   return { step: 10, appear: 140, disappear: 160, autoDelay: 70 };
-    return { step: 20, appear: 240, disappear: 260, autoDelay: 180 };
+    if (mode === 'turbo') {
+      return { moveHold: 60, appear: 55, appearStagger: 60, disappear: 80, autoDelay: 25 };
+    }
+    if (mode === 'fast') {
+      return { moveHold: 110, appear: 100, appearStagger: 105, disappear: 170, autoDelay: 80 };
+    }
+    return { moveHold: 220, appear: 200, appearStagger: 210, disappear: 350, autoDelay: 240 };
+  }
+
+  let pathClearTimer = null;
+
+  // Draw the route the ball took, through the centers of the path cells.
+  function showPath(path) {
+    clearTimeout(pathClearTimer);
+    pathClearTimer = null;
+    pathLayer.innerHTML = '';
+    if (!path || path.length < 2) return;
+
+    const layerRect = pathLayer.getBoundingClientRect();
+    const points = path.map(idx => {
+      const r = cellEls[idx].getBoundingClientRect();
+      const x = r.left - layerRect.left + r.width / 2;
+      const y = r.top - layerRect.top + r.height / 2;
+      return `${x.toFixed(1)},${y.toFixed(1)}`;
+    }).join(' ');
+
+    const cellW = cellEls[path[0]].getBoundingClientRect().width;
+    const poly = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+    poly.setAttribute('points', points);
+    poly.setAttribute('class', 'path-line');
+    poly.setAttribute('stroke-width', String(Math.max(3, cellW * 0.07)));
+    pathLayer.appendChild(poly);
+
+    // Force style application so the fade-in transition runs.
+    void poly.getBoundingClientRect();
+    poly.classList.add('visible');
+  }
+
+  function clearPath() {
+    const poly = pathLayer.querySelector('.path-line.visible');
+    if (!poly) return;
+    poly.classList.remove('visible');
+    clearTimeout(pathClearTimer);
+    pathClearTimer = setTimeout(() => {
+      poly.remove();
+      pathClearTimer = null;
+    }, 240);
   }
 
   // BFS shortest orthogonal path
@@ -837,6 +981,7 @@
     stopAutoplay();
     animToken++;
     isAnimating = false;
+    clearPath();
     board.fill(null);
     score = 0;
     gameOver = false;
@@ -870,6 +1015,7 @@
     animToken++;
     isAnimating = false;
     selectedIdx = null;
+    clearPath();
 
     const snap = history.pop();
     board = snap.board;
@@ -898,9 +1044,13 @@
     if (selectedIdx !== null) {
       const path = findPath(board, selectedIdx, idx);
       if (!path) {
-        cellEls[idx].classList.remove('invalid-flash');
-        void cellEls[idx].offsetWidth;
-        cellEls[idx].classList.add('invalid-flash');
+        const cell = cellEls[idx];
+        clearTimeout(invalidTimers.get(idx));
+        cell.classList.add('invalid-flash');
+        invalidTimers.set(idx, setTimeout(() => {
+          cell.classList.remove('invalid-flash');
+          invalidTimers.delete(idx);
+        }, 500));
         setStatus('No free non-diagonal path to that square.');
         return;
       }
@@ -918,19 +1068,15 @@
     const timings = getAnimTimings();
     const movingColor = board[fromIdx];
 
-    if (timings.step > 0 && path.length > 1) {
-      for (let i = 1; i < path.length; i++) {
-        board[path[i - 1]] = null;
-        board[path[i]] = movingColor;
-        renderBoard();
-        await sleep(timings.step);
-        if (myToken !== animToken) return;
-      }
-    } else {
-      board[fromIdx] = null;
-      board[toIdx] = movingColor;
-      renderBoard();
-    }
+    // Move instantly and show the travelled path as a line instead of
+    // animating the ball cell-by-cell (much cheaper on slow hardware).
+    board[fromIdx] = null;
+    board[toIdx] = movingColor;
+    renderBoard();
+    showPath(path);
+    await sleep(timings.moveHold);
+    clearPath();
+    if (myToken !== animToken) return;
 
     const cleared = findLines(board);
     if (cleared.size > 0) {
@@ -958,7 +1104,7 @@
       nextColors = [randomColor(), randomColor(), randomColor()];
       renderNextColors();
       renderBoard(spawned, null);
-      await sleep(timings.appear);
+      await sleep(timings.appear + timings.appearStagger * Math.max(0, count - 1));
       if (myToken !== animToken) return;
 
       const spawnCleared = findLines(board);
@@ -989,7 +1135,7 @@
       autoplayTimer = setTimeout(runAutoplayStep, timings.autoDelay);
     }
   }
-  
+
   // Precompute once at startup (alongside WINDOWS)
 const CELL_WINDOWS = Array.from({ length: CELLS }, () => []);
 for (let wIdx = 0; wIdx < WINDOWS.length; wIdx++) {

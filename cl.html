@@ -784,6 +784,7 @@
           <label class="setting-row" for="engineSelect">
             <span>Autoplay engine</span>
             <select id="engineSelect" title="Autoplay engine">
+              <option value="v6">AI V6</option>
               <option value="v5">AI V5</option>
               <option value="v4">AI V4</option>
             </select>
@@ -843,6 +844,7 @@
   <div class="status-bar" id="statusBar">Select a ball and click an empty square with a clear path.</div>
 </div>
 
+<script src="cl/colornt.js"></script>
 <script>
 (() => {
   'use strict';
@@ -1014,7 +1016,7 @@
       if (raw) opts = JSON.parse(raw);
     } catch (_) {}
     if (!opts || typeof opts !== 'object') opts = {};
-    if (opts.engine === 'v4' || opts.engine === 'v5') engineSelect.value = opts.engine;
+    if (opts.engine === 'v4' || opts.engine === 'v5' || opts.engine === 'v6') engineSelect.value = opts.engine;
     if (typeof opts.deterministic === 'boolean') deterministicChk.checked = opts.deterministic;
     if (typeof opts.showCounts === 'boolean') showCountsChk.checked = opts.showCounts;
     if (opts.speed === 'normal' || opts.speed === 'fast' || opts.speed === 'turbo') speedSelect.value = opts.speed;
@@ -3570,9 +3572,48 @@ function chooseBestMoveV2(grid, nextCols) {
     return chooseBestMoveImpl;
   })();
 
+  // AI V6 (colornt.js) weights are fetched lazily: only when V6 is selected
+  // and autoplay is actually active.
+  let v6WeightsPromise = null;
+  let autoplayRunToken = 0;
+
+  function ensureV6WeightsLoaded() {
+    if (ColorLinesNTuple.isLoaded()) return Promise.resolve();
+    if (!v6WeightsPromise) {
+      v6WeightsPromise = ColorLinesNTuple.loadWeights('cl/model.bin').catch((err) => {
+        v6WeightsPromise = null;
+        throw err;
+      });
+    }
+    return v6WeightsPromise;
+  }
+
+  function loadV6AndResume(token) {
+    ensureV6WeightsLoaded().then(() => {
+      if (!autoplayActive || token !== autoplayRunToken) return;
+      autoplayBtn.textContent = 'Stop Autoplay';
+      if (!isAnimating) runAutoplayStep();
+    }).catch((err) => {
+      if (token !== autoplayRunToken) return;
+      stopAutoplay();
+      setStatus('Failed to load AI V6 weights: ' + (err && err.message ? err.message : String(err)));
+    });
+  }
+
   function runAutoplayStep() {
     if (!autoplayActive || isAnimating || gameOver) return;
-    const chooseMove = engineSelect.value === 'v5' ? chooseBestMoveV5 : chooseBestMoveV4;
+    let chooseMove;
+    if (engineSelect.value === 'v6') {
+      if (!ColorLinesNTuple.isLoaded()) {
+        loadV6AndResume(autoplayRunToken);
+        return;
+      }
+      chooseMove = ColorLinesNTuple.chooseBestMove;
+    } else if (engineSelect.value === 'v5') {
+      chooseMove = chooseBestMoveV5;
+    } else {
+      chooseMove = chooseBestMoveV4;
+    }
     const move = chooseMove(board, nextColors);
     if (!move) {
       stopAutoplay();
@@ -3588,14 +3629,21 @@ function chooseBestMoveV2(grid, nextCols) {
 
   function startAutoplay() {
     if (gameOver) return;
+    const token = ++autoplayRunToken;
     autoplayActive = true;
     autoplayBtn.textContent = 'Stop Autoplay';
     autoplayBtn.classList.add('active-auto');
+    if (engineSelect.value === 'v6' && !ColorLinesNTuple.isLoaded()) {
+      autoplayBtn.textContent = 'Loading AI V6…';
+      loadV6AndResume(token);
+      return;
+    }
     if (!isAnimating) runAutoplayStep();
   }
 
   function stopAutoplay() {
     autoplayActive = false;
+    autoplayRunToken++;
     if (autoplayTimer) {
       clearTimeout(autoplayTimer);
       autoplayTimer = null;

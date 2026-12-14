@@ -14,7 +14,7 @@
     --text: #f8fafc;
     --muted: #94a3b8;
     --accent: #38bdf8;
-    --board-gap: clamp(2px, 0.35vmin, 5px);
+    --board-gap: 2px;
     --cell-size: clamp(26px, min(calc((100vw - 48px) / 9.5), calc((100dvh - 230px) / 9.5)), 84px);
   }
 
@@ -329,6 +329,7 @@
   .board-container {
     display: flex;
     justify-content: center;
+    position: relative;
   }
 
   .board {
@@ -385,13 +386,33 @@
   }
 
   /* 7 high-contrast ball colors (lightblue = bright turquoise/aqua blue-green) */
-  .c-blue      { background: radial-gradient(circle at 30% 30%, #60a5fa 0%, #2563eb 52%, #172554 100%); }
-  .c-lightblue { background: radial-gradient(circle at 30% 30%, #99f6e4 0%, #14b8a6 52%, #115e59 100%); }
-  .c-green     { background: radial-gradient(circle at 30% 30%, #bef264 0%, #22c55e 52%, #14532d 100%); }
-  .c-red       { background: radial-gradient(circle at 30% 30%, #fca5a5 0%, #ef4444 52%, #7f1d1d 100%); }
-  .c-grey      { background: radial-gradient(circle at 30% 30%, #ffffff 0%, #cbd5e1 52%, #475569 100%); }
-  .c-violet    { background: radial-gradient(circle at 30% 30%, #f0abfc 0%, #a855f7 52%, #581c87 100%); }
-  .c-yellow    { background: radial-gradient(circle at 30% 30%, #fef9c3 0%, #facc15 52%, #854d0e 100%); }
+  .c-blue      { background: radial-gradient(circle at 30% 30%, hsl(230, 94%, 74%) 0%, hsl(230, 88%, 42%) 52%, hsl(230, 57%, 21%) 100%); }
+  .c-lightblue { background: radial-gradient(circle at 30% 30%, hsl(185, 84%, 78%) 0%, hsl(185, 80%, 40%) 52%, hsl(185, 69%, 22%) 100%); }
+  .c-green     { background: radial-gradient(circle at 30% 30%, hsl(109, 85%, 78%) 0%, hsl(121, 75%, 43%) 52%, hsl(121, 61%, 20%) 100%); }
+  .c-red       { background: radial-gradient(circle at 30% 30%, hsl(0, 94%, 82%) 0%, hsl(0, 86%, 60%) 52%, #7f1d1d 100%); }
+  .c-grey      { background: radial-gradient(circle at 30% 30%, #ffffff 0%, hsl(213, 27%, 84%) 52%, hsl(215, 19%, 35%) 100%); }
+  .c-violet    { background: radial-gradient(circle at 30% 30%, hsl(291, 93%, 83%) 0%, hsl(271, 91%, 65%) 52%, hsl(274, 66%, 32%) 100%); }
+  .c-yellow    { background: radial-gradient(circle at 30% 30%, hsl(55, 97%, 88%) 0%, hsl(48, 96%, 53%) 52%, hsl(32, 81%, 29%) 100%); }
+
+  /* "forher" theme: softer, more saturated colors. Red, violet and yellow
+     are identical to the default theme, so they are not overridden. */
+  html[data-theme="forher"] {
+    .c-blue      { background: radial-gradient(circle at 30% 30%, hsl(225, 94%, 78%) 0%, hsl(225, 88%, 48%) 52%, hsl(225, 70%, 29%) 100%); }
+    .c-lightblue { background: radial-gradient(circle at 30% 30%, hsl(205, 90%, 82%) 0%, hsl(205, 85%, 52%) 52%, hsl(210, 70%, 28%) 100%); }
+    .c-green     { background: radial-gradient(circle at 30% 30%, hsl(85, 90%, 80%) 0%, hsl(95, 85%, 48%) 52%, hsl(105, 70%, 23%) 100%); }
+    .c-grey      { background: radial-gradient(circle at 30% 30%, hsl(213, 25%, 88%) 0%, hsl(213, 22%, 65%) 52%, hsl(215, 25%, 38%) 100%); }
+    
+    /* Deeper ball shading */
+    .ball {
+      box-shadow:
+        inset calc(var(--cell-size) * -0.08) calc(var(--cell-size) * -0.10) calc(var(--cell-size) * 0.16) rgba(0, 0, 0, 0.25),
+        inset calc(var(--cell-size) * 0.04) calc(var(--cell-size) * 0.04) calc(var(--cell-size) * 0.12) rgba(255, 255, 255, 0.25),
+        0 calc(var(--cell-size) * 0.10) calc(var(--cell-size) * 0.21) rgba(0, 0, 0, 0.4);
+    }
+  }
+
+
+  
 
   /* Balls appear and disappear by growing/shrinking in the center of the cell.
      No bounce, no translation, no brightness flashes. */
@@ -464,7 +485,6 @@
   @media (max-width: 640px) {
     :root,
     body.has-counts {
-      --board-gap: 2px;
       /* 9 cells + 8 gaps + the board's own padding == full viewport width */
       --cell-size: calc(
         (100vw - 2 * (var(--board-gap) + 1px) - 8 * var(--board-gap)) / 9
@@ -518,6 +538,196 @@
       padding-right: 8px;
     }
   }
+
+  /* ----- Highscore popup (shown after a finished game) ----- */
+  .highscore-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 30;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: clamp(4px, 0.8vmin, 10px);
+    background: rgba(2, 6, 23, 0.6);
+  }
+
+  .highscore-overlay[hidden] {
+    display: none;
+  }
+
+  .highscore-popup {
+    display: flex;
+    flex-direction: column;
+    width: 70%;
+    height: 60%;
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    border-radius: clamp(8px, 1.2vmin, 14px);
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.6);
+    overflow: hidden;
+  }
+
+  .hs-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    padding: clamp(5px, 0.8vmin, 9px) clamp(8px, 1.2vmin, 14px);
+    background: var(--bg);
+    border-bottom: 1px solid var(--panel-border);
+    flex: 0 0 auto;
+  }
+
+  .hs-title {
+    font-size: clamp(0.85rem, 1.6vmin, 1.1rem);
+    font-weight: 700;
+  }
+
+  .hs-final {
+    font-size: clamp(0.7rem, 1.15vmin, 0.88rem);
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .hs-final strong {
+    color: var(--accent);
+    font-size: 1.15em;
+  }
+
+  .hs-tabs {
+    display: flex;
+    flex: 0 0 auto;
+    border-bottom: 1px solid var(--panel-border);
+  }
+
+  .hs-tab {
+    flex: 1 1 0;
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    padding: clamp(5px, 0.8vmin, 8px) 6px;
+    color: var(--muted);
+    font-weight: 400;
+    font-size: clamp(0.68rem, 1.1vmin, 0.85rem);
+    border-bottom: 2px solid transparent;
+    /* Keep tabs from shifting on press; the shared button:active rule
+       translates buttons down by 1px. */
+    transition: none;
+  }
+
+  /* Specificity must beat button:active:not(:disabled), which is (0,2,1). */
+  .hs-tab:active:not(:disabled) {
+    transform: none;
+  }
+
+  /* The global * rule disables selection; allow copying scores and history. */
+  .highscore-popup,
+  .highscore-popup * {
+    user-select: text;
+    -webkit-user-select: text;
+  }
+
+  .hs-tab:hover:not(.active) {
+    background: rgba(71, 85, 105, 0.35);
+    color: var(--text);
+  }
+
+  .hs-tab.active {
+    color: var(--text);
+    font-weight: 700;
+    border-bottom-color: var(--accent);
+  }
+
+  .hs-table-wrap {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
+    scrollbar-width: thin;
+  }
+
+  .hs-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: clamp(0.68rem, 1.1vmin, 0.84rem);
+  }
+
+  .hs-table th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--panel);
+    color: var(--muted);
+    font-weight: 600;
+    text-align: right;
+    padding: clamp(4px, 0.6vmin, 7px) clamp(6px, 0.9vmin, 10px);
+    border-bottom: 1px solid var(--panel-border);
+    white-space: nowrap;
+  }
+
+  .hs-table th:first-child,
+  .hs-table td:first-child {
+    text-align: left;
+  }
+
+  .hs-table td {
+    padding: clamp(3px, 0.5vmin, 6px) clamp(6px, 0.9vmin, 10px);
+    border-bottom: 1px solid rgba(44, 58, 82, 0.55);
+    text-align: right;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .hs-table tbody tr:last-child td {
+    border-bottom: 0;
+  }
+
+  .hs-table tbody tr.is-current {
+    background: rgba(56, 189, 248, 0.12);
+  }
+
+  .hs-table td.hs-score {
+    font-weight: 700;
+    color: var(--text);
+  }
+
+  .hs-mode {
+    font-size: 0.92em;
+    color: var(--muted);
+  }
+
+  .hs-mode.mode-ai {
+    color: #f472b6;
+  }
+
+  .hs-mode.mode-hybrid {
+    color: #c4b5fd;
+  }
+
+  .hs-mode.mode-human {
+    color: #86efac;
+  }
+
+  .hs-empty {
+    padding: clamp(10px, 2vmin, 20px);
+    text-align: center;
+    color: var(--muted);
+    font-size: clamp(0.7rem, 1.1vmin, 0.85rem);
+  }
+
+  .hs-empty[hidden] {
+    display: none;
+  }
+
+  .hs-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: clamp(6px, 0.9vmin, 10px);
+    padding: clamp(5px, 0.8vmin, 9px) clamp(8px, 1.2vmin, 14px);
+    border-top: 1px solid var(--panel-border);
+    background: var(--bg);
+    flex: 0 0 auto;
+  }
 </style>
 </head>
 <body>
@@ -546,6 +756,7 @@
   <div class="controls">
     <div class="btn-group">
       <button id="undoBtn" title="Undo last move (Ctrl+Z)">Undo</button>
+      <button id="undoAllBtn" title="Undo all moves back to the start of this game (Ctrl+Shift+Z)">Undo All</button>
       <button id="newGameBtn">New Game</button>
       <button id="autoplayBtn" class="primary">Autoplay</button>
       <select id="speedSelect" title="Animation and autoplay speed">
@@ -563,6 +774,13 @@
           </svg>
         </button>
         <div class="settings-popup" id="settingsPopup" hidden>
+          <label class="setting-row" for="themeSelect">
+            <span>Theme</span>
+            <select id="themeSelect" title="Ball color theme">
+              <option value="default">Default</option>
+              <option value="forher">For her</option>
+            </select>
+          </label>
           <label class="setting-row" for="engineSelect">
             <span>Autoplay engine</span>
             <select id="engineSelect" title="Autoplay engine">
@@ -586,6 +804,37 @@
   <div class="board-container">
     <div class="board" id="board">
       <svg class="path-layer" id="pathLayer" aria-hidden="true"></svg>
+    </div>
+
+    <div class="highscore-overlay" id="highscoreOverlay" hidden>
+      <div class="highscore-popup" role="dialog" aria-modal="true" aria-labelledby="hsTitle">
+        <div class="hs-head">
+          <div class="hs-title" id="hsTitle">Game Over</div>
+          <div class="hs-final">Final score: <strong id="hsFinalScore">0</strong></div>
+        </div>
+        <div class="hs-tabs" role="tablist">
+          <button type="button" class="hs-tab active" id="hsTabRecent" role="tab" aria-selected="true">Recent games first</button>
+          <button type="button" class="hs-tab" id="hsTabTop" role="tab" aria-selected="false">Top games first</button>
+        </div>
+        <div class="hs-table-wrap">
+          <table class="hs-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Score</th>
+                <th>Mode</th>
+                <th>When</th>
+              </tr>
+            </thead>
+            <tbody id="hsTbody"></tbody>
+          </table>
+          <div class="hs-empty" id="hsEmpty" hidden>No finished games in the last 24 hours yet.</div>
+        </div>
+        <div class="hs-actions">
+          <button type="button" id="hsCloseBtn">Close</button>
+          <button type="button" id="hsNewGameBtn" class="primary">New Game</button>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -628,9 +877,11 @@
   const scoreValEl = document.getElementById('scoreVal');
   const bestValEl = document.getElementById('bestVal');
   const undoBtn = document.getElementById('undoBtn');
+  const undoAllBtn = document.getElementById('undoAllBtn');
   const newGameBtn = document.getElementById('newGameBtn');
   const autoplayBtn = document.getElementById('autoplayBtn');
   const engineSelect = document.getElementById('engineSelect');
+  const themeSelect = document.getElementById('themeSelect');
   const speedSelect = document.getElementById('speedSelect');
   const deterministicChk = document.getElementById('deterministicChk');
   const statusBarEl = document.getElementById('statusBar');
@@ -639,6 +890,14 @@
   const settingsPopup = document.getElementById('settingsPopup');
   const showCountsChk = document.getElementById('showCountsChk');
   const countBarEl = document.getElementById('countBar');
+  const highscoreOverlay = document.getElementById('highscoreOverlay');
+  const hsFinalScoreEl = document.getElementById('hsFinalScore');
+  const hsTbodyEl = document.getElementById('hsTbody');
+  const hsEmptyEl = document.getElementById('hsEmpty');
+  const hsTabRecent = document.getElementById('hsTabRecent');
+  const hsTabTop = document.getElementById('hsTabTop');
+  const hsCloseBtn = document.getElementById('hsCloseBtn');
+  const hsNewGameBtn = document.getElementById('hsNewGameBtn');
 
   // Game state
   let board = new Array(CELLS).fill(null);
@@ -649,6 +908,13 @@
   let selectedIdx = null;
   let rngState = 0;
   let history = [];
+  // How the current game was played: autoplay moves vs. moves made by hand.
+  let autoMoveCount = 0;
+  let manualMoveCount = 0;
+  let recordedEntryId = null;
+  // Cells whose balls are animating away or are already known to be about to
+  // animate away; Clicks on these cells are ignored.
+  let disappearing = new Set();
 
   // Control / animation state
   let isAnimating = false;
@@ -661,29 +927,119 @@
     bestScore = parseInt(localStorage.getItem('colorLinesBest') || '0', 10) || 0;
   } catch (_) {}
 
-  // Persisted settings (engine, RNG mode, ball counts, autoplay speed)
-  const OPTIONS_KEY = 'colorLinesOptions';
+  // Finished-game history, kept for the last 24 hours only.
+  const SCORES_KEY = 'colorLinesScores24h';
+  const SCORES_WINDOW_MS = 24 * 60 * 60 * 1000;
+  const SCORES_MAX = 500;
+  const MODE_LABELS = {
+    human: 'Human',
+    'human+ai': 'Human + AI',
+    ai: 'AI'
+  };
 
-  function loadOptions() {
+  function loadScores() {
     try {
-      const raw = localStorage.getItem(OPTIONS_KEY);
-      if (!raw) return;
-      const opts = JSON.parse(raw);
-      if (!opts || typeof opts !== 'object') return;
-      if (opts.engine === 'v4' || opts.engine === 'v5') engineSelect.value = opts.engine;
-      if (typeof opts.deterministic === 'boolean') deterministicChk.checked = opts.deterministic;
-      if (typeof opts.showCounts === 'boolean') showCountsChk.checked = opts.showCounts;
-      if (opts.speed === 'normal' || opts.speed === 'fast' || opts.speed === 'turbo') speedSelect.value = opts.speed;
+      const raw = localStorage.getItem(SCORES_KEY);
+      if (!raw) return [];
+      const arr = JSON.parse(raw);
+      if (!Array.isArray(arr)) return [];
+      const cutoff = Date.now() - SCORES_WINDOW_MS;
+      return arr.filter(entry =>
+        entry &&
+        typeof entry.id === 'string' &&
+        typeof entry.score === 'number' &&
+        typeof entry.ts === 'number' &&
+        entry.ts >= cutoff &&
+        MODE_LABELS[entry.mode]
+      );
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function saveScores(entries) {
+    try {
+      localStorage.setItem(SCORES_KEY, JSON.stringify(entries.slice(-SCORES_MAX)));
     } catch (_) {}
   }
 
+  function addScoreEntry(entry) {
+    const entries = loadScores();
+    entries.push(entry);
+    saveScores(entries);
+  }
+
+  function currentGameMode() {
+    if (autoMoveCount > 0 && manualMoveCount > 0) return 'human+ai';
+    if (autoMoveCount > 0) return 'ai';
+    return 'human';
+  }
+
+  function formatScoreTimestamp(ts) {
+    const date = new Date(ts);
+    const now = new Date();
+    const sameDay =
+      date.getFullYear() === now.getFullYear() &&
+      date.getMonth() === now.getMonth() &&
+      date.getDate() === now.getDate();
+    const time = date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    if (sameDay) return time;
+    return `${date.toLocaleDateString([], { month: 'short', day: 'numeric' })} ${time}`;
+  }
+
+  // Persisted settings (engine, RNG mode, ball counts, autoplay speed, theme)
+  const OPTIONS_KEY = 'colorLinesOptions';
+
+  let storedTheme = 'default';
+  let urlTheme = null;
+
+  function themeFromUrl() {
+    let value = null;
+    try {
+      value = new URLSearchParams(location.search).get('theme');
+    } catch (_) {}
+    if (!value) return null;
+    return value.trim().toLowerCase();
+  }
+
+  function applyTheme(theme) {
+    if (theme === 'forher') document.documentElement.dataset.theme = 'forher';
+    else delete document.documentElement.dataset.theme;
+  }
+
+  function loadOptions() {
+    let opts = null;
+    try {
+      const raw = localStorage.getItem(OPTIONS_KEY);
+      if (raw) opts = JSON.parse(raw);
+    } catch (_) {}
+    if (!opts || typeof opts !== 'object') opts = {};
+    if (opts.engine === 'v4' || opts.engine === 'v5') engineSelect.value = opts.engine;
+    if (typeof opts.deterministic === 'boolean') deterministicChk.checked = opts.deterministic;
+    if (typeof opts.showCounts === 'boolean') showCountsChk.checked = opts.showCounts;
+    if (opts.speed === 'normal' || opts.speed === 'fast' || opts.speed === 'turbo') speedSelect.value = opts.speed;
+    if (opts.theme === 'default' || opts.theme === 'forher') storedTheme = opts.theme;
+    themeSelect.value = storedTheme;
+    
+    // ?theme= URL override if one is present.
+    urlTheme = themeFromUrl();
+    if (urlTheme) themeSelect.value = urlTheme;
+    
+    applyTheme(themeSelect.value);
+  }
+
   function saveOptions() {
+    // While the URL override is in effect, don't leak it into the saved
+    // options: keep whatever theme was stored before the override.
+    const themeToSave =
+      urlTheme && themeSelect.value === urlTheme ? storedTheme : themeSelect.value;
     try {
       localStorage.setItem(OPTIONS_KEY, JSON.stringify({
         engine: engineSelect.value,
         deterministic: deterministicChk.checked,
         showCounts: showCountsChk.checked,
-        speed: speedSelect.value
+        speed: speedSelect.value,
+        theme: themeToSave
       }));
     } catch (_) {}
   }
@@ -725,13 +1081,16 @@
       nextColors: nextColors.slice(),
       score,
       gameOver,
-      rngState
+      rngState,
+      autoMoveCount,
+      manualMoveCount
     });
     updateUndoBtn();
   }
 
   function updateUndoBtn() {
     undoBtn.disabled = history.length === 0;
+    if (undoAllBtn) undoAllBtn.disabled = history.length === 0;
   }
 
   function setStatus(msg, isGameOver = false) {
@@ -758,6 +1117,7 @@
   }
 
   function renderBoard(appearSet = null, disappearSet = null) {
+    disappearing = disappearSet || new Set();
     const timings = getAnimTimings();
     // Balls appear one after another; cleared balls disappear all at once.
     const appearDelay = appearSet
@@ -786,6 +1146,15 @@
       }
     }
     updateBallCounts();
+  }
+
+  // Change the selection highlight without rebuilding the board, so it can be
+  // used while appear/disappear animations are running (a full renderBoard()
+  // would restart them).
+  function updateSelectionUI() {
+    for (let i = 0; i < CELLS; i++) {
+      cellEls[i].classList.toggle('selected', i === selectedIdx);
+    }
   }
 
   // Ball-count bar: per-color boxes (4 + 3 layout) and a total stat-box
@@ -987,6 +1356,10 @@
     gameOver = false;
     selectedIdx = null;
     history = [];
+    autoMoveCount = 0;
+    manualMoveCount = 0;
+    recordedEntryId = null;
+    hideHighscorePopup();
     rngState = (Math.random() * 0xFFFFFFFF) >>> 0;
 
     // Place 5 initial random balls
@@ -1017,12 +1390,17 @@
     selectedIdx = null;
     clearPath();
 
+    const wasGameOver = gameOver;
     const snap = history.pop();
     board = snap.board;
     nextColors = snap.nextColors;
     score = snap.score;
     gameOver = snap.gameOver;
     rngState = snap.rngState;
+    autoMoveCount = snap.autoMoveCount || 0;
+    manualMoveCount = snap.manualMoveCount || 0;
+
+    if (wasGameOver) hideHighscorePopup();
 
     updateScoreUI();
     updateUndoBtn();
@@ -1031,13 +1409,56 @@
     setStatus('Move undone.');
   }
 
+  // Undo every move, returning to the start of the current game without
+  // reseeding the RNG: the state (including rngState) is the one captured
+  // before the first move, so replaying moves stays deterministic.
+  function undoAll() {
+    if (history.length === 0) return;
+    stopAutoplay();
+    animToken++;
+    isAnimating = false;
+    selectedIdx = null;
+    clearPath();
+
+    const wasGameOver = gameOver;
+    const snap = history[0];
+    board = snap.board.slice();
+    nextColors = snap.nextColors.slice();
+    score = snap.score;
+    gameOver = snap.gameOver;
+    rngState = snap.rngState;
+    autoMoveCount = snap.autoMoveCount || 0;
+    manualMoveCount = snap.manualMoveCount || 0;
+    history = [];
+
+    if (wasGameOver) hideHighscorePopup();
+
+    updateScoreUI();
+    updateUndoBtn();
+    renderNextColors();
+    renderBoard();
+    setStatus('All moves undone.');
+  }
+
   function onCellClick(idx) {
-    if (isAnimating || gameOver) return;
+    if (gameOver) return;
+
+    if (isAnimating) {
+      // Let the player preselect a ball that will still be on the board when
+      // the animation ends.
+      if (board[idx] !== null && !disappearing.has(idx)) {
+        if (autoplayActive) stopAutoplay();
+        selectedIdx = (selectedIdx === idx) ? null : idx;
+        updateSelectionUI();
+      }
+      return;
+    }
+
     if (autoplayActive) stopAutoplay();
 
     if (board[idx] !== null) {
       selectedIdx = (selectedIdx === idx) ? null : idx;
-      renderBoard();
+      updateSelectionUI();
       return;
     }
 
@@ -1065,6 +1486,9 @@
 
     saveSnapshot();
 
+    if (autoplayActive) autoMoveCount++;
+    else manualMoveCount++;
+
     const timings = getAnimTimings();
     const movingColor = board[fromIdx];
 
@@ -1073,12 +1497,17 @@
     board[fromIdx] = null;
     board[toIdx] = movingColor;
     renderBoard();
+
+    // The lines completed by the move are already known, so block selecting
+    // their balls during the move animation.
+    const cleared = findLines(board);
+    disappearing = cleared;
+
     showPath(path);
     await sleep(timings.moveHold);
     clearPath();
     if (myToken !== animToken) return;
 
-    const cleared = findLines(board);
     if (cleared.size > 0) {
       renderBoard(null, cleared);
       await sleep(timings.disappear);
@@ -1109,6 +1538,7 @@
 
       const spawnCleared = findLines(board);
       if (spawnCleared.size > 0) {
+        if (selectedIdx !== null && spawnCleared.has(selectedIdx)) selectedIdx = null;
         renderBoard(null, spawnCleared);
         await sleep(timings.disappear);
         if (myToken !== animToken) return;
@@ -1130,6 +1560,14 @@
     }
 
     isAnimating = false;
+
+    if (gameOver) recordFinishedGame();
+
+    // Safety net: a preselected ball may have vanished in a clear.
+    if (selectedIdx !== null && (gameOver || board[selectedIdx] === null)) {
+      selectedIdx = null;
+      updateSelectionUI();
+    }
 
     if (autoplayActive && !gameOver) {
       autoplayTimer = setTimeout(runAutoplayStep, timings.autoDelay);
@@ -3166,6 +3604,83 @@ function chooseBestMoveV2(grid, nextCols) {
     autoplayBtn.classList.remove('active-auto');
   }
 
+  // Highscore popup
+  let hsSort = 'recent';
+
+  function renderHighscoreTable() {
+    const entries = loadScores();
+    if (hsSort === 'top') {
+      entries.sort((a, b) => b.score - a.score || b.ts - a.ts);
+    } else {
+      entries.sort((a, b) => b.ts - a.ts);
+    }
+
+    hsTbodyEl.textContent = '';
+    hsEmptyEl.hidden = entries.length > 0;
+
+    entries.forEach((entry, index) => {
+      const tr = document.createElement('tr');
+      if (entry.id === recordedEntryId) tr.classList.add('is-current');
+
+      const rankTd = document.createElement('td');
+      rankTd.textContent = String(index + 1);
+
+      const scoreTd = document.createElement('td');
+      scoreTd.className = 'hs-score';
+      scoreTd.textContent = String(entry.score);
+
+      const modeTd = document.createElement('td');
+      const modeSpan = document.createElement('span');
+      modeSpan.className = 'hs-mode ' + (
+        entry.mode === 'ai' ? 'mode-ai' :
+        entry.mode === 'human+ai' ? 'mode-hybrid' : 'mode-human'
+      );
+      modeSpan.textContent = MODE_LABELS[entry.mode];
+      modeTd.appendChild(modeSpan);
+
+      const whenTd = document.createElement('td');
+      whenTd.textContent = formatScoreTimestamp(entry.ts);
+      whenTd.title = new Date(entry.ts).toLocaleString();
+
+      tr.append(rankTd, scoreTd, modeTd, whenTd);
+      hsTbodyEl.appendChild(tr);
+    });
+  }
+
+  function setHighscoreTab(sort) {
+    hsSort = sort === 'top' ? 'top' : 'recent';
+    const recentActive = hsSort === 'recent';
+    hsTabRecent.classList.toggle('active', recentActive);
+    hsTabTop.classList.toggle('active', !recentActive);
+    hsTabRecent.setAttribute('aria-selected', recentActive ? 'true' : 'false');
+    hsTabTop.setAttribute('aria-selected', recentActive ? 'false' : 'true');
+    renderHighscoreTable();
+  }
+
+  function showHighscorePopup() {
+    // Prune entries older than 24h while we have the popup open.
+    saveScores(loadScores());
+    hsFinalScoreEl.textContent = String(score);
+    setSettingsOpen(false);
+    highscoreOverlay.hidden = false;
+    setHighscoreTab('recent');
+  }
+
+  function hideHighscorePopup() {
+    highscoreOverlay.hidden = true;
+  }
+
+  function recordFinishedGame() {
+    recordedEntryId = `g${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    addScoreEntry({
+      id: recordedEntryId,
+      score,
+      ts: Date.now(),
+      mode: currentGameMode()
+    });
+    showHighscorePopup();
+  }
+
   // Settings popup
   function setSettingsOpen(open) {
     settingsPopup.hidden = !open;
@@ -3186,22 +3701,39 @@ function chooseBestMoveV2(grid, nextCols) {
   });
 
   engineSelect.addEventListener('change', saveOptions);
+  themeSelect.addEventListener('change', () => {
+    // An explicit choice wins over ?theme= for the rest of this page's life.
+    urlTheme = null;
+    applyTheme(themeSelect.value);
+    saveOptions();
+  });
   deterministicChk.addEventListener('change', saveOptions);
   speedSelect.addEventListener('change', saveOptions);
 
   // Event listeners
   undoBtn.addEventListener('click', undoMove);
+  undoAllBtn.addEventListener('click', undoAll);
   newGameBtn.addEventListener('click', startNewGame);
   autoplayBtn.addEventListener('click', () => {
     if (autoplayActive) stopAutoplay();
     else startAutoplay();
   });
 
+  // Highscore popup listeners
+  hsTabRecent.addEventListener('click', () => setHighscoreTab('recent'));
+  hsTabTop.addEventListener('click', () => setHighscoreTab('top'));
+  hsCloseBtn.addEventListener('click', hideHighscorePopup);
+  hsNewGameBtn.addEventListener('click', startNewGame);
+
   window.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') setSettingsOpen(false);
+    if (e.key === 'Escape') {
+      setSettingsOpen(false);
+      hideHighscorePopup();
+    }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
       e.preventDefault();
-      undoMove();
+      if (e.shiftKey) undoAll();
+      else undoMove();
     }
   });
 

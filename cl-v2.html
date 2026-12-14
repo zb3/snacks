@@ -1,0 +1,3215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Color Lines 9x9</title>
+<style>
+  :root {
+    --bg: #0b1120;
+    --panel: #172033;
+    --panel-border: #2c3a52;
+    --cell-bg: #111827;
+    --cell-hover: #1e293b;
+    --text: #f8fafc;
+    --muted: #94a3b8;
+    --accent: #38bdf8;
+    --board-gap: clamp(2px, 0.35vmin, 5px);
+    --cell-size: clamp(26px, min(calc((100vw - 48px) / 9.5), calc((100dvh - 230px) / 9.5)), 84px);
+  }
+
+  * {
+    box-sizing: border-box;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    min-height: 100dvh;
+  }
+
+  body {
+    background: radial-gradient(circle at top, #1e293b 0%, var(--bg) 72%);
+    color: var(--text);
+    font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: clamp(8px, 1.5vmin, 20px);
+  }
+
+  .game-wrapper {
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    border-radius: clamp(12px, 1.6vmin, 20px);
+    padding: clamp(10px, 1.8vmin, 22px);
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+    display: flex;
+    flex-direction: column;
+    gap: clamp(8px, 1.2vmin, 14px);
+    width: fit-content;
+    max-width: 100%;
+  }
+
+  .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: clamp(8px, 1.2vmin, 16px);
+    flex-wrap: wrap;
+    width: 0;
+    min-width: 100%;
+  }
+
+  .title-block h1 {
+    margin: 0;
+    font-size: clamp(1.05rem, 2.2vmin, 1.65rem);
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+  }
+
+  .stats {
+    display: flex;
+    align-items: stretch;
+    gap: clamp(6px, 1vmin, 14px);
+  }
+
+  .stat-box, .next-box {
+    background: var(--bg);
+    border: 1px solid var(--panel-border);
+    border-radius: 10px;
+    padding: clamp(4px, 0.7vmin, 8px) clamp(8px, 1.2vmin, 14px);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .stat-box {
+    min-width: clamp(58px, 7vmin, 88px);
+  }
+
+  .stat-label {
+    font-size: clamp(0.6rem, 0.9vmin, 0.75rem);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--muted);
+    line-height: 1.2;
+  }
+
+  .stat-value {
+    font-size: clamp(1rem, 1.8vmin, 1.45rem);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.25;
+  }
+
+  .next-balls {
+    display: flex;
+    gap: clamp(4px, 0.7vmin, 8px);
+    align-items: center;
+    height: clamp(20px, 2.6vmin, 30px);
+    margin-top: 2px;
+  }
+
+  .preview-ball {
+    width: clamp(16px, 2.2vmin, 26px);
+    height: clamp(16px, 2.2vmin, 26px);
+    border-radius: 50%;
+    box-shadow: inset -3px -3px 6px rgba(0, 0, 0, 0.45),
+                inset 2px 2px 5px rgba(255, 255, 255, 0.38),
+                0 1px 3px rgba(0, 0, 0, 0.5);
+  }
+
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: clamp(6px, 0.9vmin, 10px);
+    width: 0;
+    min-width: 100%;
+  }
+
+  .btn-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: clamp(5px, 0.7vmin, 9px);
+    align-items: center;
+  }
+
+  button {
+    background: #334155;
+    color: var(--text);
+    border: 1px solid #475569;
+    border-radius: 8px;
+    padding: clamp(5px, 0.75vmin, 9px) clamp(9px, 1.2vmin, 15px);
+    font-size: clamp(0.75rem, 1.25vmin, 0.95rem);
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s, transform 0.1s, border-color 0.15s;
+  }
+
+  button:hover:not(:disabled) {
+    background: #475569;
+  }
+
+  button:active:not(:disabled) {
+    transform: translateY(1px);
+  }
+
+  button:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  button.primary {
+    background: #0284c7;
+    border-color: #38bdf8;
+  }
+
+  button.primary:hover:not(:disabled) {
+    background: #0369a1;
+  }
+
+  button.active-auto {
+    background: #dc2626;
+    border-color: #f87171;
+  }
+
+  button.active-auto:hover:not(:disabled) {
+    background: #b91c1c;
+  }
+
+  .options {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: clamp(0.75rem, 1.2vmin, 0.92rem);
+    color: var(--muted);
+  }
+
+  .checkbox-label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    color: var(--text);
+    white-space: nowrap;
+  }
+
+  .checkbox-label input {
+    accent-color: var(--accent);
+    width: clamp(14px, 1.5vmin, 18px);
+    height: clamp(14px, 1.5vmin, 18px);
+    cursor: pointer;
+  }
+
+  select {
+    background: var(--bg);
+    color: var(--text);
+    border: 1px solid var(--panel-border);
+    border-radius: 6px;
+    padding: clamp(4px, 0.65vmin, 8px) clamp(6px, 0.9vmin, 10px);
+    font-size: clamp(0.74rem, 1.2vmin, 0.9rem);
+  }
+
+  .settings {
+    position: relative;
+    display: flex;
+    align-items: center;
+  }
+
+  .icon-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: clamp(5px, 0.7vmin, 8px);
+    line-height: 1;
+  }
+
+  .icon-btn[aria-expanded="true"] {
+    background: #475569;
+    border-color: var(--accent);
+  }
+
+  .settings-popup {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    z-index: 20;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 190px;
+    padding: 12px;
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    border-radius: 10px;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+  }
+
+  .settings-popup[hidden] {
+    display: none;
+  }
+
+  .setting-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    color: var(--text);
+    white-space: nowrap;
+  }
+
+  .count-bar {
+    width: 0;
+    min-width: 100%;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: stretch;
+    gap: clamp(8px, 1.2vmin, 16px);
+  }
+
+  .count-bar[hidden] {
+    display: none;
+  }
+
+  .count-grid {
+    flex: 1 1 auto;
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: clamp(5px, 0.8vmin, 10px);
+  }
+
+  .count-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: clamp(4px, 0.9vmin, 12px);
+    background: var(--bg);
+    border: 1px solid var(--panel-border);
+    border-radius: 10px;
+    padding: clamp(3px, 0.5vmin, 6px) clamp(6px, 0.9vmin, 12px);
+    min-width: 0;
+  }
+
+  .count-swatch {
+    flex: 0 0 auto;
+    width: clamp(14px, 2.4vmin, 28px);
+    height: clamp(14px, 2.4vmin, 28px);
+    border-radius: 50%;
+    box-shadow: inset -3px -3px 6px rgba(0, 0, 0, 0.45),
+                inset 2px 2px 5px rgba(255, 255, 255, 0.38),
+                0 1px 3px rgba(0, 0, 0, 0.5);
+  }
+
+  .count-val {
+    color: var(--text);
+    font-weight: 700;
+    font-size: clamp(0.78rem, 1.2vmin, 1rem);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .count-total {
+    flex: 0 0 auto;
+    min-width: clamp(58px, 7vmin, 88px);
+    margin-left: auto;
+    margin-right: auto;
+  }
+
+  body.has-counts {
+    --cell-size: clamp(26px, min(calc((100vw - 48px) / 9.5), calc((100dvh - 280px) / 9.5)), 84px);
+  }
+
+  .board-container {
+    display: flex;
+    justify-content: center;
+  }
+
+  .board {
+    display: grid;
+    grid-template-columns: repeat(9, var(--cell-size));
+    grid-template-rows: repeat(9, var(--cell-size));
+    gap: var(--board-gap);
+    background: var(--panel-border);
+    padding: calc(var(--board-gap) + 1px);
+    border-radius: 2px;
+    position: relative;
+  }
+
+  .cell {
+    width: var(--cell-size);
+    height: var(--cell-size);
+    background: var(--cell-bg);
+    border-radius: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    position: relative;
+    transition: background 0.12s;
+  }
+
+  /* Hover only on cells with a ball, and only on devices with a real pointer */
+  @media (hover: hover) and (pointer: fine) {
+    .cell.has-ball:hover:not(.selected) {
+      background: var(--cell-hover);
+    }
+  }
+
+  .cell.selected {
+    background: #415f87;
+    /* box-shadow: inset 0 0 0 2px var(--accent); */
+  }
+
+  .cell.invalid-flash {
+    box-shadow: inset 0 0 0 3px rgba(239, 68, 68, 0.8);
+  }
+
+  .ball {
+    width: 92%;
+    height: 92%;
+    border-radius: 50%;
+    /* Lift balls above the path overlay (which sits above the cells) */
+    position: relative;
+    z-index: 3;
+    box-shadow: inset -4px -4px 9px rgba(0, 0, 0, 0.45),
+                inset 3px 3px 7px rgba(255, 255, 255, 0.38),
+                0 2px 6px rgba(0, 0, 0, 0.55);
+    pointer-events: none;
+  }
+
+  /* 7 high-contrast ball colors (lightblue = bright turquoise/aqua blue-green) */
+  .c-blue      { background: radial-gradient(circle at 30% 30%, #60a5fa 0%, #2563eb 52%, #172554 100%); }
+  .c-lightblue { background: radial-gradient(circle at 30% 30%, #99f6e4 0%, #14b8a6 52%, #115e59 100%); }
+  .c-green     { background: radial-gradient(circle at 30% 30%, #bef264 0%, #22c55e 52%, #14532d 100%); }
+  .c-red       { background: radial-gradient(circle at 30% 30%, #fca5a5 0%, #ef4444 52%, #7f1d1d 100%); }
+  .c-grey      { background: radial-gradient(circle at 30% 30%, #ffffff 0%, #cbd5e1 52%, #475569 100%); }
+  .c-violet    { background: radial-gradient(circle at 30% 30%, #f0abfc 0%, #a855f7 52%, #581c87 100%); }
+  .c-yellow    { background: radial-gradient(circle at 30% 30%, #fef9c3 0%, #facc15 52%, #854d0e 100%); }
+
+  /* Balls appear and disappear by growing/shrinking in the center of the cell.
+     No bounce, no translation, no brightness flashes. */
+  .ball.appear {
+    animation: ballAppear 0.46s ease-out both;
+  }
+
+  .ball.disappear {
+    animation: ballDisappear 0.42s ease-in both;
+  }
+
+  @keyframes ballAppear {
+    from { transform: scale(0); }
+    to   { transform: scale(1); }
+  }
+
+  @keyframes ballDisappear {
+    from { transform: scale(1); }
+    to   { transform: scale(0); }
+  }
+
+  /* Path travelled by the moved ball (drawn instead of animating the ball) */
+  .path-layer {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    overflow: visible;
+    /* Cells are positioned, so without a positive z-index they paint over
+       the overlay and the line is only visible in the gaps. */
+    z-index: 2;
+  }
+
+  .path-line {
+    fill: none;
+    stroke: rgba(56, 189, 248, 0.9);
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    opacity: 0;
+    transition: opacity 0.22s ease-out;
+  }
+
+  .path-line.visible {
+    opacity: 1;
+  }
+
+  /* Fixed height + min-width/width:0 ensures zero layout jump on text changes */
+  .status-bar {
+    width: 0;
+    min-width: 100%;
+    height: 2.6em;
+    line-height: 1.3;
+    font-size: clamp(0.76rem, 1.25vmin, 0.96rem);
+    color: var(--muted);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    overflow: hidden;
+  }
+
+  .status-bar.gameover {
+    color: #fca5a5;
+    font-weight: 700;
+  }
+
+  /* Mobile full-width board. */
+
+  @media (max-width: 640px) {
+    :root,
+    body.has-counts {
+      --board-gap: 2px;
+      /* 9 cells + 8 gaps + the board's own padding == full viewport width */
+      --cell-size: calc(
+        (100vw - 2 * (var(--board-gap) + 1px) - 8 * var(--board-gap)) / 9
+      );
+    }
+
+    html,
+    body {
+      width: 100%;
+      min-height: 100dvh;
+    }
+
+    body {
+      display: block;
+      padding: 0;
+      background: var(--bg);
+    }
+
+    .game-wrapper {
+      width: 100%;
+      max-width: none;
+      min-height: 100dvh;
+      padding: 0;
+      border: 0;
+      border-radius: 0;
+      box-shadow: none;
+      gap: 8px;
+    }
+
+    /* Extra breathing room between the buttons and the board to avoid
+       misclicks near the top edge of the board. */
+    .controls {
+      margin-bottom: 8px;
+    }
+
+    /* The board itself goes edge to edge; everything else keeps a small gutter. */
+    .board-container,
+    .board {
+      width: 100%;
+    }
+
+    .header {
+      padding-top: 8px;
+    }
+
+    .header,
+    .controls,
+    .count-bar,
+    .status-bar {
+      padding-left: 8px;
+      padding-right: 8px;
+    }
+  }
+</style>
+</head>
+<body>
+
+<div class="game-wrapper">
+  <div class="header">
+    <div class="title-block">
+      <h1>Color Lines</h1>
+    </div>
+    <div class="stats">
+      <div class="next-box">
+        <div class="stat-label">Next</div>
+        <div class="next-balls" id="nextBalls"></div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">Score</div>
+        <div class="stat-value" id="scoreVal">0</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">Best</div>
+        <div class="stat-value" id="bestVal">0</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <div class="btn-group">
+      <button id="undoBtn" title="Undo last move (Ctrl+Z)">Undo</button>
+      <button id="newGameBtn">New Game</button>
+      <button id="autoplayBtn" class="primary">Autoplay</button>
+      <select id="speedSelect" title="Animation and autoplay speed">
+        <option value="normal">Normal</option>
+        <option value="fast">Fast</option>
+        <option value="turbo">Turbo</option>
+      </select>
+    </div>
+    <div class="options">
+      <div class="settings" id="settings">
+        <button id="settingsBtn" class="icon-btn" title="Settings" aria-haspopup="true" aria-expanded="false" aria-controls="settingsPopup">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1.08-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1.08 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+          </svg>
+        </button>
+        <div class="settings-popup" id="settingsPopup" hidden>
+          <label class="setting-row" for="engineSelect">
+            <span>Autoplay engine</span>
+            <select id="engineSelect" title="Autoplay engine">
+              <option value="v5">AI V5</option>
+              <option value="v4">AI V4</option>
+            </select>
+          </label>
+          <label class="checkbox-label" title="When checked, undoing and repeating the same move yields the exact same spawns and next colors.">
+            <input type="checkbox" id="deterministicChk" checked>
+            Deterministic RNG
+          </label>
+          <label class="checkbox-label" title="Show a bar below the board with the number of balls per color and the total.">
+            <input type="checkbox" id="showCountsChk">
+            Show ball counts
+          </label>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="board-container">
+    <div class="board" id="board">
+      <svg class="path-layer" id="pathLayer" aria-hidden="true"></svg>
+    </div>
+  </div>
+
+  <div class="count-bar" id="countBar" hidden></div>
+
+  <div class="status-bar" id="statusBar">Select a ball and click an empty square with a clear path.</div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  const SIZE = 9;
+  const CELLS = SIZE * SIZE;
+  const COLORS = ['blue', 'lightblue', 'green', 'red', 'grey', 'violet', 'yellow'];
+  const NUM_COLORS = COLORS.length;
+  const DIRS_4 = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+  const AXES_4 = [[0, 1], [1, 0], [1, 1], [1, -1]];
+
+  // Precompute all 140 five-cell straight windows for fast AI evaluation
+  const WINDOWS = [];
+  for (let r = 0; r < SIZE; r++) {
+    for (let c = 0; c < SIZE; c++) {
+      for (const [dr, dc] of AXES_4) {
+        const er = r + dr * 4;
+        const ec = c + dc * 4;
+        if (er >= 0 && er < SIZE && ec >= 0 && ec < SIZE) {
+          const w = [];
+          for (let k = 0; k < 5; k++) w.push((r + dr * k) * SIZE + (c + dc * k));
+          WINDOWS.push(w);
+        }
+      }
+    }
+  }
+
+  // DOM references
+  const boardEl = document.getElementById('board');
+  const pathLayer = document.getElementById('pathLayer');
+  const nextBallsEl = document.getElementById('nextBalls');
+  const scoreValEl = document.getElementById('scoreVal');
+  const bestValEl = document.getElementById('bestVal');
+  const undoBtn = document.getElementById('undoBtn');
+  const newGameBtn = document.getElementById('newGameBtn');
+  const autoplayBtn = document.getElementById('autoplayBtn');
+  const engineSelect = document.getElementById('engineSelect');
+  const speedSelect = document.getElementById('speedSelect');
+  const deterministicChk = document.getElementById('deterministicChk');
+  const statusBarEl = document.getElementById('statusBar');
+  const settingsEl = document.getElementById('settings');
+  const settingsBtn = document.getElementById('settingsBtn');
+  const settingsPopup = document.getElementById('settingsPopup');
+  const showCountsChk = document.getElementById('showCountsChk');
+  const countBarEl = document.getElementById('countBar');
+
+  // Game state
+  let board = new Array(CELLS).fill(null);
+  let nextColors = [];
+  let score = 0;
+  let bestScore = 0;
+  let gameOver = false;
+  let selectedIdx = null;
+  let rngState = 0;
+  let history = [];
+
+  // Control / animation state
+  let isAnimating = false;
+  let animToken = 0;
+  let autoplayActive = false;
+  let autoplayTimer = null;
+  const invalidTimers = new Map();
+
+  try {
+    bestScore = parseInt(localStorage.getItem('colorLinesBest') || '0', 10) || 0;
+  } catch (_) {}
+
+  // Persisted settings (engine, RNG mode, ball counts, autoplay speed)
+  const OPTIONS_KEY = 'colorLinesOptions';
+
+  function loadOptions() {
+    try {
+      const raw = localStorage.getItem(OPTIONS_KEY);
+      if (!raw) return;
+      const opts = JSON.parse(raw);
+      if (!opts || typeof opts !== 'object') return;
+      if (opts.engine === 'v4' || opts.engine === 'v5') engineSelect.value = opts.engine;
+      if (typeof opts.deterministic === 'boolean') deterministicChk.checked = opts.deterministic;
+      if (typeof opts.showCounts === 'boolean') showCountsChk.checked = opts.showCounts;
+      if (opts.speed === 'normal' || opts.speed === 'fast' || opts.speed === 'turbo') speedSelect.value = opts.speed;
+    } catch (_) {}
+  }
+
+  function saveOptions() {
+    try {
+      localStorage.setItem(OPTIONS_KEY, JSON.stringify({
+        engine: engineSelect.value,
+        deterministic: deterministicChk.checked,
+        showCounts: showCountsChk.checked,
+        speed: speedSelect.value
+      }));
+    } catch (_) {}
+  }
+
+  // Build 9x9 DOM grid once
+  const cellEls = [];
+  for (let i = 0; i < CELLS; i++) {
+    const cell = document.createElement('div');
+    cell.className = 'cell';
+    cell.dataset.idx = i;
+    cell.addEventListener('click', () => onCellClick(i));
+    boardEl.appendChild(cell);
+    cellEls.push(cell);
+  }
+
+  // Seedable Mulberry32 PRNG (used when Deterministic RNG is checked)
+  function nextRandom() {
+    if (deterministicChk.checked) {
+      rngState = (rngState + 0x6D2B79F5) >>> 0;
+      let t = rngState;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    }
+    return Math.random();
+  }
+
+  function randInt(max) {
+    return Math.floor(nextRandom() * max);
+  }
+
+  function randomColor() {
+    return randInt(NUM_COLORS);
+  }
+
+  function saveSnapshot() {
+    history.push({
+      board: board.slice(),
+      nextColors: nextColors.slice(),
+      score,
+      gameOver,
+      rngState
+    });
+    updateUndoBtn();
+  }
+
+  function updateUndoBtn() {
+    undoBtn.disabled = history.length === 0;
+  }
+
+  function setStatus(msg, isGameOver = false) {
+    statusBarEl.textContent = msg;
+    statusBarEl.classList.toggle('gameover', isGameOver);
+  }
+
+  function updateScoreUI() {
+    scoreValEl.textContent = score;
+    if (score > bestScore) {
+      bestScore = score;
+      try { localStorage.setItem('colorLinesBest', String(bestScore)); } catch (_) {}
+    }
+    bestValEl.textContent = bestScore;
+  }
+
+  function renderNextColors() {
+    nextBallsEl.innerHTML = '';
+    for (const c of nextColors) {
+      const b = document.createElement('div');
+      b.className = `preview-ball c-${COLORS[c]}`;
+      nextBallsEl.appendChild(b);
+    }
+  }
+
+  function renderBoard(appearSet = null, disappearSet = null) {
+    const timings = getAnimTimings();
+    // Balls appear one after another; cleared balls disappear all at once.
+    const appearDelay = appearSet
+      ? new Map([...appearSet].map((idx, k) => [idx, k * timings.appearStagger]))
+      : null;
+
+    for (let i = 0; i < CELLS; i++) {
+      const cell = cellEls[i];
+      cell.classList.toggle('selected', i === selectedIdx);
+      cell.classList.toggle('has-ball', board[i] !== null);
+      cell.innerHTML = '';
+      const c = board[i];
+      if (c !== null) {
+        const ball = document.createElement('div');
+        ball.className = `ball c-${COLORS[c]}`;
+        if (appearDelay && appearDelay.has(i)) {
+          ball.classList.add('appear');
+          ball.style.animationDuration = timings.appear + 'ms';
+          ball.style.animationDelay = appearDelay.get(i) + 'ms';
+        }
+        if (disappearSet && disappearSet.has(i)) {
+          ball.classList.add('disappear');
+          ball.style.animationDuration = timings.disappear + 'ms';
+        }
+        cell.appendChild(ball);
+      }
+    }
+    updateBallCounts();
+  }
+
+  // Ball-count bar: per-color boxes (4 + 3 layout) and a total stat-box
+  const countValEls = [];
+  let countTotalValEl = null;
+  (function buildCountBar() {
+    const grid = document.createElement('div');
+    grid.className = 'count-grid';
+    for (let i = 0; i < NUM_COLORS; i++) {
+      const item = document.createElement('div');
+      item.className = 'count-item';
+      const swatch = document.createElement('span');
+      swatch.className = `count-swatch c-${COLORS[i]}`;
+      const val = document.createElement('span');
+      val.className = 'count-val';
+      val.textContent = '0';
+      item.append(swatch, val);
+      grid.appendChild(item);
+      countValEls.push(val);
+    }
+    countBarEl.appendChild(grid);
+
+    const totalBox = document.createElement('div');
+    totalBox.className = 'count-total stat-box';
+    const label = document.createElement('div');
+    label.className = 'stat-label';
+    label.textContent = 'Total';
+    countTotalValEl = document.createElement('div');
+    countTotalValEl.className = 'stat-value';
+    countTotalValEl.textContent = '0';
+    totalBox.append(label, countTotalValEl);
+    countBarEl.appendChild(totalBox);
+  })();
+
+  function updateBallCounts() {
+    if (countBarEl.hidden) return;
+    const counts = new Array(NUM_COLORS).fill(0);
+    let total = 0;
+    for (let i = 0; i < CELLS; i++) {
+      const c = board[i];
+      if (c !== null) {
+        counts[c]++;
+        total++;
+      }
+    }
+    for (let i = 0; i < NUM_COLORS; i++) countValEls[i].textContent = counts[i];
+    countTotalValEl.textContent = String(total);
+  }
+
+  function syncCountBar() {
+    countBarEl.hidden = !showCountsChk.checked;
+    document.body.classList.toggle('has-counts', showCountsChk.checked);
+    if (!countBarEl.hidden) updateBallCounts();
+  }
+
+  function sleep(ms) {
+    return new Promise(resolve => setTimeout(resolve, ms));
+  }
+
+  // Timings are shared by manual and autoplay play. "Normal" is deliberately
+  // slow and sequential; spawned balls grow one after another, cleared balls
+  // shrink together, and the moved ball is not animated step-by-step (a path
+  // line is drawn instead).
+  function getAnimTimings() {
+    const mode = speedSelect.value;
+    if (mode === 'turbo') {
+      return { moveHold: 60, appear: 55, appearStagger: 60, disappear: 80, autoDelay: 25 };
+    }
+    if (mode === 'fast') {
+      return { moveHold: 110, appear: 100, appearStagger: 105, disappear: 170, autoDelay: 80 };
+    }
+    return { moveHold: 220, appear: 200, appearStagger: 210, disappear: 350, autoDelay: 240 };
+  }
+
+  let pathClearTimer = null;
+
+  // Draw the route the ball took, through the centers of the path cells.
+  function showPath(path) {
+    clearTimeout(pathClearTimer);
+    pathClearTimer = null;
+    pathLayer.innerHTML = '';
+    if (!path || path.length < 2) return;
+
+    const layerRect = pathLayer.getBoundingClientRect();
+    const points = path.map(idx => {
+      const r = cellEls[idx].getBoundingClientRect();
+      const x = r.left - layerRect.left + r.width / 2;
+      const y = r.top - layerRect.top + r.height / 2;
+      return `${x.toFixed(1)},${y.toFixed(1)}`;
+    }).join(' ');
+
+    const cellW = cellEls[path[0]].getBoundingClientRect().width;
+    const poly = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+    poly.setAttribute('points', points);
+    poly.setAttribute('class', 'path-line');
+    poly.setAttribute('stroke-width', String(Math.max(3, cellW * 0.07)));
+    pathLayer.appendChild(poly);
+
+    // Force style application so the fade-in transition runs.
+    void poly.getBoundingClientRect();
+    poly.classList.add('visible');
+  }
+
+  function clearPath() {
+    const poly = pathLayer.querySelector('.path-line.visible');
+    if (!poly) return;
+    poly.classList.remove('visible');
+    clearTimeout(pathClearTimer);
+    pathClearTimer = setTimeout(() => {
+      poly.remove();
+      pathClearTimer = null;
+    }, 240);
+  }
+
+  // BFS shortest orthogonal path
+  function findPath(grid, start, end) {
+    if (start === end || grid[end] !== null) return null;
+    const prev = new Int8Array(CELLS).fill(-1);
+    const queue = [start];
+    prev[start] = start;
+    let head = 0;
+
+    while (head < queue.length) {
+      const cur = queue[head++];
+      if (cur === end) {
+        const path = [];
+        let node = end;
+        while (node !== start) {
+          path.push(node);
+          node = prev[node];
+        }
+        path.push(start);
+        path.reverse();
+        return path;
+      }
+      const r = (cur / SIZE) | 0;
+      const c = cur % SIZE;
+      for (const [dr, dc] of DIRS_4) {
+        const nr = r + dr;
+        const nc = c + dc;
+        if (nr >= 0 && nr < SIZE && nc >= 0 && nc < SIZE) {
+          const ni = nr * SIZE + nc;
+          if (prev[ni] === -1 && grid[ni] === null) {
+            prev[ni] = cur;
+            queue.push(ni);
+          }
+        }
+      }
+    }
+    return null;
+  }
+
+  // Find all balls belonging to any straight line of >= 5 of the same color
+  function findLines(grid) {
+    const toClear = new Set();
+    for (let r = 0; r < SIZE; r++) {
+      for (let c = 0; c < SIZE; c++) {
+        const idx = r * SIZE + c;
+        const col = grid[idx];
+        if (col === null) continue;
+        for (const [dr, dc] of AXES_4) {
+          const pr = r - dr;
+          const pc = c - dc;
+          if (pr >= 0 && pr < SIZE && pc >= 0 && pc < SIZE && grid[pr * SIZE + pc] === col) {
+            continue;
+          }
+          const line = [idx];
+          let nr = r + dr;
+          let nc = c + dc;
+          while (nr >= 0 && nr < SIZE && nc >= 0 && nc < SIZE && grid[nr * SIZE + nc] === col) {
+            line.push(nr * SIZE + nc);
+            nr += dr;
+            nc += dc;
+          }
+          if (line.length >= 5) {
+            for (const cellIdx of line) toClear.add(cellIdx);
+          }
+        }
+      }
+    }
+    return toClear;
+  }
+
+  function getEmptyCells(grid) {
+    const res = [];
+    for (let i = 0; i < CELLS; i++) {
+      if (grid[i] === null) res.push(i);
+    }
+    return res;
+  }
+
+  function startNewGame() {
+    stopAutoplay();
+    animToken++;
+    isAnimating = false;
+    clearPath();
+    board.fill(null);
+    score = 0;
+    gameOver = false;
+    selectedIdx = null;
+    history = [];
+    rngState = (Math.random() * 0xFFFFFFFF) >>> 0;
+
+    // Place 5 initial random balls
+    const empty = getEmptyCells(board);
+    const spawned = new Set();
+    for (let k = 0; k < 5; k++) {
+      const pick = randInt(empty.length);
+      const cellIdx = empty.splice(pick, 1)[0];
+      board[cellIdx] = randomColor();
+      spawned.add(cellIdx);
+    }
+
+    // Choose 3 next colors
+    nextColors = [randomColor(), randomColor(), randomColor()];
+
+    updateScoreUI();
+    updateUndoBtn();
+    renderNextColors();
+    renderBoard(spawned, null);
+    setStatus('Select a ball and click an empty square with a clear path.');
+  }
+
+  function undoMove() {
+    if (history.length === 0) return;
+    stopAutoplay();
+    animToken++;
+    isAnimating = false;
+    selectedIdx = null;
+    clearPath();
+
+    const snap = history.pop();
+    board = snap.board;
+    nextColors = snap.nextColors;
+    score = snap.score;
+    gameOver = snap.gameOver;
+    rngState = snap.rngState;
+
+    updateScoreUI();
+    updateUndoBtn();
+    renderNextColors();
+    renderBoard();
+    setStatus('Move undone.');
+  }
+
+  function onCellClick(idx) {
+    if (isAnimating || gameOver) return;
+    if (autoplayActive) stopAutoplay();
+
+    if (board[idx] !== null) {
+      selectedIdx = (selectedIdx === idx) ? null : idx;
+      renderBoard();
+      return;
+    }
+
+    if (selectedIdx !== null) {
+      const path = findPath(board, selectedIdx, idx);
+      if (!path) {
+        const cell = cellEls[idx];
+        clearTimeout(invalidTimers.get(idx));
+        cell.classList.add('invalid-flash');
+        invalidTimers.set(idx, setTimeout(() => {
+          cell.classList.remove('invalid-flash');
+          invalidTimers.delete(idx);
+        }, 500));
+        setStatus('No free non-diagonal path to that square.');
+        return;
+      }
+      executeMove(selectedIdx, idx, path);
+    }
+  }
+
+  async function executeMove(fromIdx, toIdx, path) {
+    const myToken = ++animToken;
+    isAnimating = true;
+    selectedIdx = null;
+
+    saveSnapshot();
+
+    const timings = getAnimTimings();
+    const movingColor = board[fromIdx];
+
+    // Move instantly and show the travelled path as a line instead of
+    // animating the ball cell-by-cell (much cheaper on slow hardware).
+    board[fromIdx] = null;
+    board[toIdx] = movingColor;
+    renderBoard();
+    showPath(path);
+    await sleep(timings.moveHold);
+    clearPath();
+    if (myToken !== animToken) return;
+
+    const cleared = findLines(board);
+    if (cleared.size > 0) {
+      renderBoard(null, cleared);
+      await sleep(timings.disappear);
+      if (myToken !== animToken) return;
+
+      for (const i of cleared) board[i] = null;
+      score += cleared.size;
+      updateScoreUI();
+      renderBoard();
+      setStatus(`Cleared ${cleared.size} balls! (+${cleared.size})`);
+    } else {
+      const empty = getEmptyCells(board);
+      const count = Math.min(3, empty.length);
+      const spawned = new Set();
+
+      for (let k = 0; k < count; k++) {
+        const pick = randInt(empty.length);
+        const cellIdx = empty.splice(pick, 1)[0];
+        board[cellIdx] = nextColors[k];
+        spawned.add(cellIdx);
+      }
+
+      nextColors = [randomColor(), randomColor(), randomColor()];
+      renderNextColors();
+      renderBoard(spawned, null);
+      await sleep(timings.appear + timings.appearStagger * Math.max(0, count - 1));
+      if (myToken !== animToken) return;
+
+      const spawnCleared = findLines(board);
+      if (spawnCleared.size > 0) {
+        renderBoard(null, spawnCleared);
+        await sleep(timings.disappear);
+        if (myToken !== animToken) return;
+
+        for (const i of spawnCleared) board[i] = null;
+        score += spawnCleared.size;
+        updateScoreUI();
+        renderBoard();
+        setStatus(`Lucky spawn cleared ${spawnCleared.size} balls! (+${spawnCleared.size})`);
+      } else {
+        setStatus('');
+      }
+    }
+
+    if (getEmptyCells(board).length === 0) {
+      gameOver = true;
+      setStatus(`Game Over! Final score: ${score}. You can Undo or start a New Game.`, true);
+      stopAutoplay();
+    }
+
+    isAnimating = false;
+
+    if (autoplayActive && !gameOver) {
+      autoplayTimer = setTimeout(runAutoplayStep, timings.autoDelay);
+    }
+  }
+
+  // Precompute once at startup (alongside WINDOWS)
+const CELL_WINDOWS = Array.from({ length: CELLS }, () => []);
+for (let wIdx = 0; wIdx < WINDOWS.length; wIdx++) {
+  for (const cellIdx of WINDOWS[wIdx]) CELL_WINDOWS[cellIdx].push(wIdx);
+}
+const CENTER_WEIGHT = new Int8Array(CELLS);
+for (let i = 0; i < CELLS; i++) {
+  const r = (i / SIZE) | 0, c = i % SIZE;
+  CENTER_WEIGHT[i] = 4 - Math.max(Math.abs(r - 4), Math.abs(c - 4));
+}
+
+const winStamp = new Int32Array(WINDOWS.length);
+let stampId = 0;
+
+
+  function computeEmptyComponents(grid) {
+    const comp = new Int8Array(CELLS).fill(-1);
+    const compSizes = [];
+    const queue = new Int8Array(CELLS);
+
+    for (let i = 0; i < CELLS; i++) {
+      if (grid[i] !== null || comp[i] !== -1) continue;
+      const cid = compSizes.length;
+      let head = 0, tail = 0;
+      queue[tail++] = i;
+      comp[i] = cid;
+
+      while (head < tail) {
+        const cur = queue[head++];
+        const r = (cur / SIZE) | 0;
+        const c = cur % SIZE;
+        if (r > 0) {
+          const n = cur - SIZE;
+          if (grid[n] === null && comp[n] === -1) { comp[n] = cid; queue[tail++] = n; }
+        }
+        if (r < SIZE - 1) {
+          const n = cur + SIZE;
+          if (grid[n] === null && comp[n] === -1) { comp[n] = cid; queue[tail++] = n; }
+        }
+        if (c > 0) {
+          const n = cur - 1;
+          if (grid[n] === null && comp[n] === -1) { comp[n] = cid; queue[tail++] = n; }
+        }
+        if (c < SIZE - 1) {
+          const n = cur + 1;
+          if (grid[n] === null && comp[n] === -1) { comp[n] = cid; queue[tail++] = n; }
+        }
+      }
+      compSizes.push(tail);
+    }
+    return { comp, compSizes };
+  }
+
+  function findLinesThrough(grid, idx) {
+    const col = grid[idx];
+    const r = (idx / SIZE) | 0;
+    const c = idx % SIZE;
+    let cleared = null;
+
+    for (let d = 0; d < 4; d++) {
+      const dr = AXES_4[d][0];
+      const dc = AXES_4[d][1];
+      let count = 1;
+
+      let nr = r + dr, nc = c + dc;
+      while (nr >= 0 && nr < SIZE && nc >= 0 && nc < SIZE && grid[nr * SIZE + nc] === col) {
+        count++; nr += dr; nc += dc;
+      }
+      nr = r - dr; nc = c - dc;
+      while (nr >= 0 && nr < SIZE && nc >= 0 && nc < SIZE && grid[nr * SIZE + nc] === col) {
+        count++; nr -= dr; nc -= dc;
+      }
+
+      if (count >= 5) {
+        if (!cleared) cleared = new Set();
+        cleared.add(idx);
+        nr = r + dr; nc = c + dc;
+        while (nr >= 0 && nr < SIZE && nc >= 0 && nc < SIZE && grid[nr * SIZE + nc] === col) {
+          cleared.add(nr * SIZE + nc); nr += dr; nc += dc;
+        }
+        nr = r - dr; nc = c - dc;
+        while (nr >= 0 && nr < SIZE && nc >= 0 && nc < SIZE && grid[nr * SIZE + nc] === col) {
+          cleared.add(nr * SIZE + nc); nr -= dr; nc -= dc;
+        }
+      }
+    }
+    return cleared;
+  }
+
+function scoreWindowV2(grid, w, colorCounts, inNext, urgency) {
+  let col = -1, cnt = 0;
+  for (let k = 0; k < 5; k++) {
+    const v = grid[w[k]];
+    if (v !== null) {
+      if (col === -1) { col = v; cnt = 1; }
+      else if (v === col) cnt++;
+      else return 0;
+    }
+  }
+  if (cnt === 0) return 0;
+  const avail = colorCounts[col] + inNext[col];
+  const nextBonus = inNext[col] > 0 ? 1 : 0;
+
+  if (cnt === 1) return 1;
+  if (cnt === 2) return (13 + nextBonus * 3) * (1 - urgency * 0.35);
+  if (cnt === 3) {
+    let s = 85 + nextBonus * 22;
+    if (avail >= 5) s += 35 + urgency * 55;
+    return s;
+  }
+  if (cnt === 4) {
+    let s = 440 + nextBonus * 70;
+    if (colorCounts[col] >= 5) s += 280 + urgency * 260;
+    else if (avail >= 5) s += 140 + urgency * 120;
+    else s -= urgency * 120;
+    return s;
+  }
+  return 0;
+}
+
+function evaluateAllWindowsV2(grid, colorCounts, inNext, urgency) {
+  let total = 0;
+  for (let i = 0; i < WINDOWS.length; i++) {
+    total += scoreWindowV2(grid, WINDOWS[i], colorCounts, inNext, urgency);
+  }
+  return total;
+}
+
+function emptyOrthCount(grid, idx) {
+  const r = (idx / SIZE) | 0, c = idx % SIZE;
+  let n = 0;
+  if (r > 0 && grid[idx - SIZE] === null) n++;
+  if (r < SIZE - 1 && grid[idx + SIZE] === null) n++;
+  if (c > 0 && grid[idx - 1] === null) n++;
+  if (c < SIZE - 1 && grid[idx + 1] === null) n++;
+  return n;
+}
+
+function isPotentialBridge(grid, idx) {
+  const r = (idx / SIZE) | 0, c = idx % SIZE;
+  const up = r > 0 && grid[idx - SIZE] === null;
+  const dn = r < SIZE - 1 && grid[idx + SIZE] === null;
+  const lt = c > 0 && grid[idx - 1] === null;
+  const rt = c < SIZE - 1 && grid[idx + 1] === null;
+  return (up && dn && !lt && !rt) || (lt && rt && !up && !dn);
+}
+
+function hasSameColorNeighbor(grid, idx, col) {
+  const r = (idx / SIZE) | 0, c = idx % SIZE;
+  for (let dr = -1; dr <= 1; dr++) {
+    const nr = r + dr;
+    if (nr < 0 || nr >= SIZE) continue;
+    for (let dc = -1; dc <= 1; dc++) {
+      if (dr === 0 && dc === 0) continue;
+      const nc = c + dc;
+      if (nc >= 0 && nc < SIZE && grid[nr * SIZE + nc] === col) return true;
+    }
+  }
+  return false;
+}
+
+function evaluateStructureV2(grid, colorCounts, urgency) {
+  const { comp, compSizes } = computeEmptyComponents(grid);
+  let totalEmpty = 0, maxComp = 0;
+  for (let i = 0; i < compSizes.length; i++) {
+    totalEmpty += compSizes[i];
+    if (compSizes[i] > maxComp) maxComp = compSizes[i];
+  }
+
+  let val = 0;
+  if (totalEmpty > 0) {
+    const ratio = maxComp / totalEmpty;
+    val -= (1 - ratio) * (460 + urgency * 1150);
+    val -= (compSizes.length - 1) * (35 + urgency * 95);
+  }
+
+  const colorCompMask = new Int32Array(NUM_COLORS);
+  for (let i = 0; i < CELLS; i++) {
+    const r = (i / SIZE) | 0, c = i % SIZE;
+    if (grid[i] === null) {
+      let deg = 0;
+      if (r > 0 && grid[i - SIZE] === null) deg++;
+      if (r < SIZE - 1 && grid[i + SIZE] === null) deg++;
+      if (c > 0 && grid[i - 1] === null) deg++;
+      if (c < SIZE - 1 && grid[i + 1] === null) deg++;
+
+      if (deg === 0) val -= 45 * (1 + urgency);
+      else if (deg === 1) val -= 10 * (1 + urgency);
+      else if (deg >= 3) val += 3.5 * (1 + urgency);
+    } else {
+      const col = grid[i];
+      let emptyN = 0;
+      if (r > 0 && grid[i - SIZE] === null)        { emptyN++; colorCompMask[col] |= (1 << comp[i - SIZE]); }
+      if (r < SIZE - 1 && grid[i + SIZE] === null) { emptyN++; colorCompMask[col] |= (1 << comp[i + SIZE]); }
+      if (c > 0 && grid[i - 1] === null)           { emptyN++; colorCompMask[col] |= (1 << comp[i - 1]); }
+      if (c < SIZE - 1 && grid[i + 1] === null)    { emptyN++; colorCompMask[col] |= (1 << comp[i + 1]); }
+      if (emptyN === 0) val -= 14 * (1 + urgency);
+    }
+  }
+
+  const completableSlots = new Set();
+  for (let wIdx = 0; wIdx < WINDOWS.length; wIdx++) {
+    const w = WINDOWS[wIdx];
+    let col = -1, cnt = 0, emptySlot = -1, mixed = false;
+    for (let k = 0; k < 5; k++) {
+      const v = grid[w[k]];
+      if (v === null) emptySlot = w[k];
+      else if (col === -1) { col = v; cnt = 1; }
+      else if (v === col) cnt++;
+      else { mixed = true; break; }
+    }
+    if (!mixed && cnt === 4 && colorCounts[col] > 4) {
+      const targetComp = comp[emptySlot];
+      let reachable = false;
+      if (targetComp >= 0 && targetComp < 31 && (colorCompMask[col] & (1 << targetComp))) {
+        for (let i = 0; i < CELLS; i++) {
+          if (grid[i] !== col) continue;
+          if (i === w[0] || i === w[1] || i === w[2] || i === w[3] || i === w[4]) continue;
+          const r = (i / SIZE) | 0, c = i % SIZE;
+          if ((r > 0 && comp[i - SIZE] === targetComp) ||
+              (r < SIZE - 1 && comp[i + SIZE] === targetComp) ||
+              (c > 0 && comp[i - 1] === targetComp) ||
+              (c < SIZE - 1 && comp[i + 1] === targetComp)) {
+            reachable = true;
+            break;
+          }
+        }
+      }
+      if (reachable) {
+        val += 300 + urgency * 240;
+        completableSlots.add(emptySlot);
+      } else {
+        val -= 140 + urgency * 100;
+      }
+    }
+  }
+
+  // Redundancy bonus: >=2 distinct completable winning slots survive spawns much better
+  if (completableSlots.size >= 2) {
+    val += 220 + urgency * 240;
+  }
+
+  return val;
+}
+
+function chooseBestMoveV2(grid, nextCols) {
+  const { comp, compSizes } = computeEmptyComponents(grid);
+  if (compSizes.length === 0) return null;
+
+  const compCells = compSizes.map(() => []);
+  const colorCounts = new Int8Array(NUM_COLORS);
+  let emptyCount = 0;
+  for (let i = 0; i < CELLS; i++) {
+    if (grid[i] === null) { compCells[comp[i]].push(i); emptyCount++; }
+    else colorCounts[grid[i]]++;
+  }
+
+  // Urgency scales smoothly from 0 (open board) to 1 (crowded endgame)
+  const urgency = Math.max(0, Math.min(1, (45 - emptyCount) / 35));
+
+  const inNext = new Int8Array(NUM_COLORS);
+  for (const c of nextCols) inNext[c]++;
+
+  // Precompute base window scores for O(1) incremental updates
+  const baseWin = new Float64Array(WINDOWS.length);
+  let baseTotalWin = 0;
+  for (let i = 0; i < WINDOWS.length; i++) {
+    const s = scoreWindowV2(grid, WINDOWS[i], colorCounts, inNext, urgency);
+    baseWin[i] = s;
+    baseTotalWin += s;
+  }
+
+  const sim = grid.slice();
+  let bestClearMove = null;
+  let bestClearScore = -Infinity;
+  const topNonClears = [];
+  const TOP_K = 36;
+
+  for (let from = 0; from < CELLS; from++) {
+    const col = grid[from];
+    if (col === null) continue;
+
+    const r = (from / SIZE) | 0, c = from % SIZE;
+    const adjComps = [];
+    const addComp = (idx) => {
+      const cid = comp[idx];
+      if (cid !== -1 && !adjComps.includes(cid)) adjComps.push(cid);
+    };
+    if (r > 0) addComp(from - SIZE);
+    if (r < SIZE - 1) addComp(from + SIZE);
+    if (c > 0) addComp(from - 1);
+    if (c < SIZE - 1) addComp(from + 1);
+    if (adjComps.length === 0) continue;
+
+    const fromOpen = emptyOrthCount(grid, from);
+    const unblockBonus = isPotentialBridge(grid, from) ? (45 + urgency * 160) : 0;
+
+    sim[from] = null;
+
+    for (let a = 0; a < adjComps.length; a++) {
+      const targets = compCells[adjComps[a]];
+      for (let t = 0; t < targets.length; t++) {
+        const to = targets[t];
+        sim[to] = col;
+
+        const cleared = findLinesThrough(sim, to);
+        if (cleared) {
+          for (const ci of cleared) sim[ci] = null;
+          colorCounts[col] -= cleared.size;
+          const postUrgency = Math.max(0, Math.min(1, (45 - (emptyCount + cleared.size)) / 35));
+          const val = 10000 + cleared.size * 500
+            + evaluateAllWindowsV2(sim, colorCounts, inNext, postUrgency)
+            + evaluateStructureV2(sim, colorCounts, postUrgency);
+          colorCounts[col] += cleared.size;
+          for (const ci of cleared) sim[ci] = col;
+
+          if (val > bestClearScore) {
+            bestClearScore = val;
+            bestClearMove = { from, to };
+          }
+        } else if (!bestClearMove) {
+          // Incremental window score
+          stampId++;
+          let winVal = baseTotalWin;
+          const wf = CELL_WINDOWS[from];
+          for (let k = 0; k < wf.length; k++) {
+            const wi = wf[k];
+            winStamp[wi] = stampId;
+            winVal += scoreWindowV2(sim, WINDOWS[wi], colorCounts, inNext, urgency) - baseWin[wi];
+          }
+          const wt = CELL_WINDOWS[to];
+          for (let k = 0; k < wt.length; k++) {
+            const wi = wt[k];
+            if (winStamp[wi] !== stampId) {
+              winStamp[wi] = stampId;
+              winVal += scoreWindowV2(sim, WINDOWS[wi], colorCounts, inNext, urgency) - baseWin[wi];
+            }
+          }
+
+          // Fast local mobility & anti-clutter score for Pass 1
+          const toOpen = emptyOrthCount(sim, to);
+          const deltaOpen = fromOpen - toOpen;
+          let localScore = deltaOpen * (8 + urgency * 24) + unblockBonus;
+          if (!hasSameColorNeighbor(sim, to, col)) {
+            localScore -= CENTER_WEIGHT[to] * (5 + urgency * 14);
+          }
+
+          const pass1 = winVal + localScore;
+          if (topNonClears.length < TOP_K || pass1 > topNonClears[topNonClears.length - 1].pass1) {
+            topNonClears.push({ from, to, winVal, pass1 });
+            topNonClears.sort((x, y) => y.pass1 - x.pass1);
+            if (topNonClears.length > TOP_K) topNonClears.pop();
+          }
+        }
+
+        sim[to] = null;
+      }
+    }
+
+    sim[from] = col;
+  }
+
+  if (bestClearMove) return bestClearMove;
+  if (topNonClears.length === 0) return null;
+
+  // Pass 2: Full connectivity, dead-end, and threat-redundancy evaluation
+  let bestMove = topNonClears[0];
+  let bestTotal = -Infinity;
+  for (const cand of topNonClears) {
+    const col = sim[cand.from];
+    sim[cand.from] = null;
+    sim[cand.to] = col;
+    let total = cand.winVal + evaluateStructureV2(sim, colorCounts, urgency);
+    if (!hasSameColorNeighbor(sim, cand.to, col)) {
+      total -= CENTER_WEIGHT[cand.to] * (5 + urgency * 14);
+    }
+    sim[cand.to] = null;
+    sim[cand.from] = col;
+
+    if (total > bestTotal) {
+      bestTotal = total;
+      bestMove = cand;
+    }
+  }
+  return bestMove;
+}
+
+  // ==================== STRATEGY V4 (threat/space-balanced) ====================
+  const V4_THREAT_URG_K = 0;     // threat reward multiplier at low empties: 1 + K*urgency^2
+  const V4_MAIN_COMP_SPECIAL = true;
+  const V4_CENTER_IN_PASS1 = true;
+  const V4_FRAG_W = 320;         // base penalty for splitting empty space (V3 uses 380)
+  const V4_FRAG_URG_W = 1250;
+  const V4_FRAG_NW = 10;
+
+  const V4_MAXC = 45;
+  const V4_spareCountBuf = new Int32Array(NUM_COLORS * V4_MAXC);
+  const V4_slotStamp = new Int32Array(CELLS);
+  let V4_slotStampId = 0;
+
+  function scoreWindowV4(grid, w, colorCounts, inNext, urgency) {
+    let col = -1, cnt = 0;
+    for (let k = 0; k < 5; k++) {
+      const v = grid[w[k]];
+      if (v !== null) {
+        if (col === -1) { col = v; cnt = 1; }
+        else if (v === col) cnt++;
+        else return 0;
+      }
+    }
+    if (cnt <= 1) return 3.8;
+    const onBoard = colorCounts[col];
+    const nextCnt = inNext[col];
+    const avail = onBoard + nextCnt;
+    if (cnt === 2) {
+      let s;
+      if (onBoard >= 5) s = 29;
+      else if (avail >= 5) s = 25;
+      else if (avail === 4) s = 19;
+      else s = 13 * (1 - urgency * 0.45);
+      s += nextCnt * 4.5;
+      return s * (1 - urgency * 0.20);
+    }
+    if (cnt === 3) {
+      if (onBoard >= 5) return 205 + urgency * 75 + nextCnt * 20;
+      if (avail >= 5) return 175 + urgency * 55 + nextCnt * 22;
+      if (avail === 4) return (128 + nextCnt * 20) * (1 - urgency * 0.35);
+      return 95 * (1 - urgency * 0.65);
+    }
+    if (cnt === 4) {
+      if (onBoard >= 5) return 920 + urgency * 280 + nextCnt * 55;
+      if (avail >= 5) return 760 + urgency * 210 + (nextCnt - 1) * 70;
+      return 480 * (1 - urgency * 0.60);
+    }
+    return 0;
+  }
+
+  function evaluateAllWindowsV4(grid, colorCounts, inNext, urgency) {
+    let total = 0;
+    for (let i = 0; i < WINDOWS.length; i++) total += scoreWindowV4(grid, WINDOWS[i], colorCounts, inNext, urgency);
+    return total;
+  }
+
+  function countSparesOutsideWV4(grid, comp, col, tc, w) {
+    if (tc < 0) return 0;
+    let total = V4_spareCountBuf[col * V4_MAXC + tc];
+    if (total === 0) return 0;
+    for (let k = 0; k < 5; k++) {
+      const idx = w[k];
+      if (grid[idx] !== col) continue;
+      const r = (idx / SIZE) | 0, c = idx % SIZE;
+      if ((r > 0 && comp[idx - SIZE] === tc) ||
+          (r < SIZE - 1 && comp[idx + SIZE] === tc) ||
+          (c > 0 && comp[idx - 1] === tc) ||
+          (c < SIZE - 1 && comp[idx + 1] === tc)) total--;
+    }
+    return total;
+  }
+
+  function evaluateStructureV4(grid, colorCounts, inNext, urgency) {
+    const { comp, compSizes } = computeEmptyComponents(grid);
+    let totalEmpty = 0, maxComp = 0, mainComp = 0;
+    for (let i = 0; i < compSizes.length; i++) {
+      totalEmpty += compSizes[i];
+      if (compSizes[i] > maxComp) { maxComp = compSizes[i]; mainComp = i; }
+    }
+    let val = 0;
+    if (totalEmpty > 0 && compSizes.length > 1) {
+      val -= (1 - maxComp / totalEmpty) * (V4_FRAG_W + urgency * V4_FRAG_URG_W);
+      val -= (compSizes.length - 1) * (V4_FRAG_NW + urgency * 95);
+    }
+    V4_spareCountBuf.fill(0);
+    for (let i = 0; i < CELLS; i++) {
+      const r = (i / SIZE) | 0, c = i % SIZE;
+      if (grid[i] === null) {
+        let deg = 0;
+        if (r > 0 && grid[i - SIZE] === null) deg++;
+        if (r < SIZE - 1 && grid[i + SIZE] === null) deg++;
+        if (c > 0 && grid[i - 1] === null) deg++;
+        if (c < SIZE - 1 && grid[i + 1] === null) deg++;
+        if (deg === 0) val -= 38 + urgency * 60;
+      } else {
+        const col = grid[i], base = col * V4_MAXC;
+        let c0 = -1, c1 = -1, c2 = -1, c3 = -1, en = 0;
+        if (r > 0 && grid[i - SIZE] === null) { en++; c0 = comp[i - SIZE]; V4_spareCountBuf[base + c0]++; }
+        if (r < SIZE - 1 && grid[i + SIZE] === null) { en++; c1 = comp[i + SIZE]; if (c1 !== c0) V4_spareCountBuf[base + c1]++; }
+        if (c > 0 && grid[i - 1] === null) { en++; c2 = comp[i - 1]; if (c2 !== c0 && c2 !== c1) V4_spareCountBuf[base + c2]++; }
+        if (c < SIZE - 1 && grid[i + 1] === null) { en++; c3 = comp[i + 1]; if (c3 !== c0 && c3 !== c1 && c3 !== c2) V4_spareCountBuf[base + c3]++; }
+        if (en === 0) val -= 12 + urgency * 26;
+      }
+    }
+    V4_slotStampId++;
+    const cur = V4_slotStampId;
+    let completableCount = 0;
+    const ts = 1 + V4_THREAT_URG_K * urgency * urgency;
+    for (let wIdx = 0; wIdx < WINDOWS.length; wIdx++) {
+      const w = WINDOWS[wIdx];
+      let col = -1, cnt = 0, e1 = -1, e2 = -1, mixed = false;
+      for (let k = 0; k < 5; k++) {
+        const v = grid[w[k]];
+        if (v === null) { if (e1 === -1) e1 = w[k]; else e2 = w[k]; }
+        else if (col === -1) { col = v; cnt = 1; }
+        else if (v === col) cnt++;
+        else { mixed = true; break; }
+      }
+      if (mixed || cnt < 3) continue;
+      const onBoard = colorCounts[col], nextCnt = inNext[col];
+      if (cnt === 4) {
+        const tc = comp[e1];
+        if (onBoard >= 5) {
+          const spares = countSparesOutsideWV4(grid, comp, col, tc, w);
+          if (spares > 0) {
+            val += (420 + urgency * 280 + (nextCnt > 0 ? 50 : 0)) * ts;
+            if (spares >= 2) val += (35 + urgency * 25) * ts;
+            if (emptyOrthCount(grid, e1) >= 2) val += 25 * ts;
+            if (V4_slotStamp[e1] !== cur) { V4_slotStamp[e1] = cur; completableCount++; }
+          } else {
+            val -= 320 + urgency * 150;
+          }
+        } else if (V4_MAIN_COMP_SPECIAL && onBoard === 4 && nextCnt > 0 && compSizes.length > 1) {
+          if (tc === mainComp) val += 75 + urgency * 60;
+          else val -= 160 + urgency * 110;
+        }
+      } else if (cnt === 3 && onBoard >= 5) {
+        const c1 = comp[e1], c2 = comp[e2];
+        const sp1 = countSparesOutsideWV4(grid, comp, col, c1, w);
+        const sp2 = c1 === c2 ? sp1 : countSparesOutsideWV4(grid, comp, col, c2, w);
+        if (sp1 > 0 && sp2 > 0) {
+          val += 75 + urgency * 65;
+          if (c1 === c2 && sp1 >= 2) val += 22 + urgency * 18;
+        } else {
+          val -= 65 + urgency * 45;
+        }
+      }
+    }
+    if (completableCount >= 2) val += 250 + urgency * 220;
+    return val;
+  }
+
+  function chooseBestMoveV4(grid, nextCols) {
+    const { comp, compSizes } = computeEmptyComponents(grid);
+    if (compSizes.length === 0) return null;
+    const compCells = compSizes.map(() => []);
+    const colorCounts = new Int8Array(NUM_COLORS);
+    let emptyCount = 0;
+    for (let i = 0; i < CELLS; i++) {
+      if (grid[i] === null) { compCells[comp[i]].push(i); emptyCount++; }
+      else colorCounts[grid[i]]++;
+    }
+    const urgency = Math.max(0, Math.min(1, (42 - emptyCount) / 32));
+    const isolatedCenterWeight = 1.2 + urgency * 3.2;
+    const inNext = new Int8Array(NUM_COLORS);
+    for (const c of nextCols) inNext[c]++;
+
+    const baseWin = new Float64Array(WINDOWS.length);
+    let baseTotalWin = 0;
+    for (let i = 0; i < WINDOWS.length; i++) {
+      const s = scoreWindowV4(grid, WINDOWS[i], colorCounts, inNext, urgency);
+      baseWin[i] = s; baseTotalWin += s;
+    }
+
+    const sim = grid.slice();
+    let bestClearMove = null, bestClearScore = -Infinity;
+    const topNonClears = [];
+    const localStamp = new Int32Array(WINDOWS.length);
+    let stamp = 0;
+    const TOP_K = 48;
+
+    for (let from = 0; from < CELLS; from++) {
+      const col = grid[from];
+      if (col === null) continue;
+      const r = (from / SIZE) | 0, c = from % SIZE;
+      const adjComps = [];
+      const addComp = (idx) => { const cid = comp[idx]; if (cid !== -1 && !adjComps.includes(cid)) adjComps.push(cid); };
+      if (r > 0) addComp(from - SIZE);
+      if (r < SIZE - 1) addComp(from + SIZE);
+      if (c > 0) addComp(from - 1);
+      if (c < SIZE - 1) addComp(from + 1);
+      if (adjComps.length === 0) continue;
+      const mergeBoost = adjComps.length >= 2 ? (180 + urgency * 350) : 0;
+      sim[from] = null;
+      for (let a = 0; a < adjComps.length; a++) {
+        const targets = compCells[adjComps[a]];
+        for (let t = 0; t < targets.length; t++) {
+          const to = targets[t];
+          sim[to] = col;
+          const cleared = findLinesThrough(sim, to);
+          if (cleared) {
+            const cSize = cleared.size;
+            for (const ci of cleared) sim[ci] = null;
+            colorCounts[col] -= cSize;
+            const postUrg = Math.max(0, Math.min(1, (42 - (emptyCount + cSize)) / 32));
+            const val = 10000 + cSize * 600
+              + evaluateAllWindowsV4(sim, colorCounts, inNext, postUrg)
+              + evaluateStructureV4(sim, colorCounts, inNext, postUrg);
+            colorCounts[col] += cSize;
+            for (const ci of cleared) sim[ci] = col;
+            if (val > bestClearScore) { bestClearScore = val; bestClearMove = { from, to }; }
+          } else if (!bestClearMove) {
+            stamp++;
+            let winVal = baseTotalWin;
+            const wf = CELL_WINDOWS[from];
+            for (let k = 0; k < wf.length; k++) {
+              const wi = wf[k];
+              localStamp[wi] = stamp;
+              winVal += scoreWindowV4(sim, WINDOWS[wi], colorCounts, inNext, urgency) - baseWin[wi];
+            }
+            const wt = CELL_WINDOWS[to];
+            for (let k = 0; k < wt.length; k++) {
+              const wi = wt[k];
+              if (localStamp[wi] !== stamp) {
+                localStamp[wi] = stamp;
+                winVal += scoreWindowV4(sim, WINDOWS[wi], colorCounts, inNext, urgency) - baseWin[wi];
+              }
+            }
+            const centerPen = hasSameColorNeighborV4(sim, to, col) ? 0 : CENTER_WEIGHT[to] * isolatedCenterWeight;
+            const pass1 = winVal + mergeBoost - (V4_CENTER_IN_PASS1 ? centerPen : 0);
+            if (topNonClears.length < TOP_K || pass1 > topNonClears[topNonClears.length - 1].pass1) {
+              const item = { from, to, winVal, centerPen, pass1 };
+              let lo = 0, hi = topNonClears.length;
+              while (lo < hi) { const mid = (lo + hi) >> 1; if (pass1 > topNonClears[mid].pass1) hi = mid; else lo = mid + 1; }
+              topNonClears.splice(lo, 0, item);
+              if (topNonClears.length > TOP_K) topNonClears.pop();
+            }
+          }
+          sim[to] = null;
+        }
+      }
+      sim[from] = col;
+    }
+
+    if (bestClearMove) return bestClearMove;
+    if (topNonClears.length === 0) return null;
+    let bestMove = topNonClears[0], bestTotal = -Infinity;
+    for (let i = 0; i < topNonClears.length; i++) {
+      const cand = topNonClears[i];
+      const col = sim[cand.from];
+      sim[cand.from] = null; sim[cand.to] = col;
+      const total = cand.winVal - cand.centerPen + evaluateStructureV4(sim, colorCounts, inNext, urgency);
+      sim[cand.to] = null; sim[cand.from] = col;
+      if (total > bestTotal) { bestTotal = total; bestMove = cand; }
+    }
+    return { from: bestMove.from, to: bestMove.to };
+  }
+
+  function hasSameColorNeighborV4(grid, idx, col) {
+    const r = (idx / SIZE) | 0, c = idx % SIZE;
+    for (let dr = -1; dr <= 1; dr++) {
+      const nr = r + dr; if (nr < 0 || nr >= SIZE) continue;
+      for (let dc = -1; dc <= 1; dc++) {
+        if (dr === 0 && dc === 0) continue;
+        const nc = c + dc;
+        if (nc >= 0 && nc < SIZE && grid[nr * SIZE + nc] === col) return true;
+      }
+    }
+    return false;
+  }
+
+  const chooseBestMoveV5 = (function () {
+    // =========================================================================
+    // RUNTIME FEATURE SWITCHES (Structural toggles; not weight-optimized)
+    // =========================================================================
+    const CONFIG = {
+      enableLookahead: true,     // Toggle Proposal 2 (selective 2-ply tactical bridge)
+      maxClearChainDepth: 4,     // Max consecutive deterministic clears searched
+      maxClearChainNodes: 250    // Node budget for clear-chain DFS
+    };
+
+    // =========================================================================
+    // [GUESSED] PARAMETERS — Expose to external optimizer (CMA-ES / CEM / etc.)
+    // Calibrated around Strategy V4's proven operating point, plus cleanly
+    // parameterized extensions (Tarjan chokepoints, depth-2 burial, lookahead).
+    // All [Computed] values (140 windows, MAX_COMPS=41, cell multiplicities,
+    // exact hypergeometric probs, <=6 endgame permutations) are fixed below.
+    // =========================================================================
+    const PARAMS = {
+      // --- Clear Evaluation ---
+      clearBallValue: 650.0,           // > 0; anchor reward per cleared ball in clear-chains & lookahead
+
+      // --- Window Scoring (Pass 1 & Pass 2; mixed windows always score 0) ---
+      winPureBase: 3.8,                // >= 0; score for clean 0-ball or 1-ball window (protects open lanes)
+
+      // 2-ball pure window
+      w2OnBoard5: 29.0,                // >= winPureBase; cnt=2 when onBoard >= 5
+      w2Avail5: 25.0,                  // >= 0; cnt=2 when onBoard < 5 && avail >= 5
+      w2Avail4: 19.0,                  // >= 0; cnt=2 when avail == 4
+      w2LowBase: 13.0,                 // >= 0; cnt=2 when avail <= 3
+      w2NextBonus: 4.5,                // >= 0; bonus per incoming ball of same color
+
+      // 3-ball pure window
+      w3OnBoard5: 205.0,               // > w2OnBoard5; cnt=3 when onBoard >= 5
+      w3OnBoard5Next: 20.0,            // >= 0; next-color bonus when onBoard >= 5
+      w3Avail5: 175.0,                 // >= 0; cnt=3 when avail >= 5
+      w3Avail5Next: 22.0,              // >= 0; next-color bonus when avail >= 5
+      w3Avail4: 128.0,                 // >= 0; cnt=3 when avail == 4
+      w3Avail4Next: 20.0,              // >= 0; next-color bonus when avail == 4
+      w3LowBase: 95.0,                 // >= 0; cnt=3 when avail <= 3
+
+      // 4-ball pure window
+      w4OnBoard5: 920.0,               // > w3OnBoard5; cnt=4 when onBoard >= 5
+      w4OnBoard5Next: 55.0,            // >= 0; next-color bonus when onBoard >= 5
+      w4Avail5: 760.0,                 // >= 0; cnt=4 when onBoard == 4 && nextCnt >= 1
+      w4Avail5ExtraNext: 70.0,         // >= 0; bonus per extra incoming ball (nextCnt - 1)
+      w4LowBase: 480.0,                // >= 0; cnt=4 when avail <= 4
+
+      // --- Pass-1 Pruning & Isolated Center Placement ---
+      pass1TopK: 48,                   // integer in [16, 120]; Pass-1 beam passed into Pass 2
+      pass1RescueSlots: 8,             // integer in [0, 24]; reserved Pass-1 slots for freeing trapped 4-line spares
+      mergeBoostBase: 180.0,           // >= 0; Pass-1 priority boost for moves merging >= 2 empty components
+      wIsoCenterBase: 25.0,             // >= 0; penalty for moving to cell with no 8-connected same-color neighbor
+
+      // --- Pass-2 Topological Fragmentation & Debt ---
+      fragBase: 320.0,                 // >= 0; penalty per stranded empty fraction (1 - maxComp / E)
+      fragIslandBase: 10.0,            // >= 0; penalty per extra empty component (numComps - 1)
+      wArticFrag: 0.34,                //k [0, 1.5]; weight on Tarjan 1-ball expected 3-spawn fragmentation risk (0 = pure V4)
+      isoEmptyBase: 38.0,              // >= 0; penalty per 0-degree isolated empty pocket
+      buriedBase: 12.0,                // >= 0; penalty per buried ball (0 empty orthogonal neighbors)
+      buriedDepth2Extra: 5.0,          // >= 0; extra penalty if buried ball has no adjacent movable ball (depth >= 2)
+
+      // --- Pass-2 Exact Reachable Threat Structure ---
+      threat4Base: 420.0,              // >= 0; bonus for 4-line with >= 1 reachable spare in target component
+      threat4NextBonus: 50.0,          // >= 0; extra bonus if nextCnt > 0 on completable 4-line
+      threat4ExtraSpareBase: 35.0,     // >= 0; bonus when >= 2 reachable spares exist
+      threat4OpenSlotBonus: 25.0,      // >= 0; bonus when target empty slot has >= 2 empty orthogonal neighbors
+      trapped4Base: 320.0,             // >= 0; penalty for 4-line with onBoard >= 5 but 0 reachable spares
+
+      mainComp4Base: 75.0,             // >= 0; bonus if onBoard==4, nextCnt>0, split board, target in mainComp
+      sideComp4Base: 160.0,            // >= 0; penalty if onBoard==4, nextCnt>0, split board, target outside mainComp
+
+      threat3Base: 75.0,               // >= 0; bonus for 3-line with reachable spares for both empty slots
+      threat3SameCompBase: 22.0,       // >= 0; extra bonus when both slots share component with >= 2 spares
+      trapped3Base: 65.0,              // >= 0; penalty for 3-line with onBoard >= 5 but unreachable spares
+
+      multiThreatBase: 250.0,          // >= 0; bonus when >= 2 distinct empty slots are completable 4-line targets
+
+      // --- Exact Endgame Survival (when E <= 3 and non-clearing) ---
+      endgameDeathPenalty: 6000.0,     // >= 0; penalty scaled by exact (1 - P(lucky spawn clear)) when E <= 3
+
+      // --- Proposal 2: Selective 2-Ply Tactical Bridge Lookahead ---
+      lookaheadBeamWidth: 10,          // integer in [1, 30]; top Pass-2 moves refined with 2nd-ply clear check
+      lookaheadDiscount: 0.75          // tuned from 0.32; weight on expected differential 2nd-ply clear value
+    };
+
+    // =========================================================================
+    // [COMPUTED] STATIC BOARD GEOMETRY TABLES
+    // =========================================================================
+    const NUM_WINDOWS = WINDOWS.length;            // 140
+    const MAX_COMPS = (CELLS + 1) >> 1;            // 41 (checkerboard maximum)
+    const WIN_FLAT = new Uint8Array(NUM_WINDOWS * 5);
+    const CELL_WIN_LIST = [];
+    const CENTER_WEIGHT = new Float64Array(CELLS); // Normalized [0, 1] from window multiplicity
+
+    for (let i = 0; i < CELLS; i++) CELL_WIN_LIST.push([]);
+    for (let w = 0; w < NUM_WINDOWS; w++) {
+      const win = WINDOWS[w];
+      const base = w * 5;
+      for (let k = 0; k < 5; k++) {
+        const ci = win[k];
+        WIN_FLAT[base + k] = ci;
+        CELL_WIN_LIST[ci].push(w);
+      }
+    }
+    const CELL_WINS = CELL_WIN_LIST.map(a => new Uint8Array(a));
+
+    let minCellWins = 999;
+    let maxCellWins = 0;
+    for (let i = 0; i < CELLS; i++) {
+      const len = CELL_WINS[i].length;
+      if (len < minCellWins) minCellWins = len;
+      if (len > maxCellWins) maxCellWins = len;
+    }
+    const winSpan = maxCellWins > minCellWins ? (maxCellWins - minCellWins) : 1;
+    for (let i = 0; i < CELLS; i++) {
+      CENTER_WEIGHT[i] = (CELL_WINS[i].length - minCellWins) / winSpan;
+    }
+
+    // Flat 4-neighbor adjacency table
+    const NEIGH4_IDX = new Uint8Array(CELLS * 4);
+    const NEIGH4_LEN = new Uint8Array(CELLS);
+    for (let r = 0; r < SIZE; r++) {
+      for (let c = 0; c < SIZE; c++) {
+        const idx = r * SIZE + c;
+        let len = 0;
+        for (let d = 0; d < 4; d++) {
+          const nr = r + DIRS_4[d][0];
+          const nc = c + DIRS_4[d][1];
+          if (nr >= 0 && nr < SIZE && nc >= 0 && nc < SIZE) {
+            NEIGH4_IDX[idx * 4 + len++] = nr * SIZE + nc;
+          }
+        }
+        NEIGH4_LEN[idx] = len;
+      }
+    }
+
+    // =========================================================================
+    // PREALLOCATED SCRATCH BUFFERS (Zero GC pressure in hot paths)
+    // =========================================================================
+    const grid = new Int8Array(CELLS);
+    const rootColorCounts = new Int8Array(NUM_COLORS);
+    const rootInNext = new Int8Array(NUM_COLORS);
+    const ZERO_NEXT = new Int8Array(NUM_COLORS);
+
+    // Root / Clear-chain component buffers
+    const genCompId = new Int8Array(CELLS);
+    const genCompCells = new Uint8Array(CELLS);
+    const genCompStart = new Uint8Array(MAX_COMPS + 1);
+    const genCompSize = new Uint8Array(MAX_COMPS);
+    const genQueue = new Uint8Array(CELLS);
+    const rescueFromMask = new Uint8Array(CELLS);
+
+    // Pass-1 incremental window buffers
+    const baseWin = new Float64Array(NUM_WINDOWS);
+    const winStamp = new Int32Array(NUM_WINDOWS);
+    let winStampId = 0;
+
+    // Pass-2 structural evaluation buffers (exclusive to evaluateStructure)
+    const evCompId = new Int8Array(CELLS);
+    const evCompSize = new Uint8Array(MAX_COMPS);
+    const evQueue = new Uint8Array(CELLS);
+    const evSpareBuf = new Int16Array(NUM_COLORS * MAX_COMPS);
+    const evSlotStamp = new Int32Array(CELLS);
+    let evSlotStampId = 0;
+    const evBuriedMask = new Uint8Array(CELLS);
+    const evDisc = new Uint8Array(CELLS);
+    const evLow = new Uint8Array(CELLS);
+    const evSub = new Uint8Array(CELLS);
+    const egEmpty = new Uint8Array(3);
+
+    // Proposal 2 lookahead-isolated buffers (never aliased with ev*)
+    const laCompId = new Int8Array(CELLS);
+    const laQueue = new Uint8Array(CELLS);
+    const laDisc = new Uint8Array(CELLS);
+    const laLow = new Uint8Array(CELLS);
+    const laIsCut = new Uint8Array(CELLS);
+    const laPathDist = new Uint8Array(CELLS);
+    const laDeque = new Uint8Array(256);
+    const laTargetMark = new Uint8Array(CELLS * NUM_COLORS);
+
+    // Fast line-clearing scratch
+    const clrStamp = new Uint32Array(CELLS);
+    let clrStampCounter = 0;
+
+    // =========================================================================
+    // [COMPUTED] HELPERS
+    // =========================================================================
+    function probMissAll(E, k, draws) {
+      if (draws <= 0 || k <= 0) return 1.0;
+      if (E - k < draws) return 0.0;
+      let p = 1.0;
+      for (let j = 0; j < draws; j++) p *= (E - k - j) / (E - j);
+      return p;
+    }
+
+    function hasSameColorNeighbor8(g, idx, col) {
+      const r = (idx / SIZE) | 0;
+      const c = idx % SIZE;
+      const rMin = r > 0 ? r - 1 : 0;
+      const rMax = r < SIZE - 1 ? r + 1 : SIZE - 1;
+      const cMin = c > 0 ? c - 1 : 0;
+      const cMax = c < SIZE - 1 ? c + 1 : SIZE - 1;
+      for (let nr = rMin; nr <= rMax; nr++) {
+        const rowOff = nr * SIZE;
+        for (let nc = cMin; nc <= cMax; nc++) {
+          const ni = rowOff + nc;
+          if (ni !== idx && g[ni] === col) return true;
+        }
+      }
+      return false;
+    }
+
+    function findClearedFromCell(g, idx, outList) {
+      const col = g[idx];
+      if (col < 0) return 0;
+      const r = (idx / SIZE) | 0;
+      const c = idx % SIZE;
+      const stamp = ++clrStampCounter;
+      let count = 0;
+
+      for (let a = 0; a < 4; a++) {
+        const dr = AXES_4[a][0];
+        const dc = AXES_4[a][1];
+
+        let neg = 0;
+        let nr = r - dr;
+        let nc = c - dc;
+        while (nr >= 0 && nr < SIZE && nc >= 0 && nc < SIZE && g[nr * SIZE + nc] === col) {
+          neg++;
+          nr -= dr;
+          nc -= dc;
+        }
+
+        let pos = 0;
+        nr = r + dr;
+        nc = c + dc;
+        while (nr >= 0 && nr < SIZE && nc >= 0 && nc < SIZE && g[nr * SIZE + nc] === col) {
+          pos++;
+          nr += dr;
+          nc += dc;
+        }
+
+        if (1 + neg + pos >= 5) {
+          for (let s = -neg; s <= pos; s++) {
+            const ci = (r + dr * s) * SIZE + (c + dc * s);
+            if (clrStamp[ci] !== stamp) {
+              clrStamp[ci] = stamp;
+              if (outList) outList.push(ci);
+              count++;
+            }
+          }
+        }
+      }
+      return count;
+    }
+
+    function computeGenComponents(g) {
+      genCompId.fill(-1);
+      let numComps = 0;
+      let writePos = 0;
+
+      for (let i = 0; i < CELLS; i++) {
+        if (g[i] !== -1 || genCompId[i] !== -1) continue;
+        const cid = numComps++;
+        genCompStart[cid] = writePos;
+        let head = 0;
+        let tail = 0;
+        genQueue[tail++] = i;
+        genCompId[i] = cid;
+
+        while (head < tail) {
+          const u = genQueue[head++];
+          genCompCells[writePos++] = u;
+          const base = u * 4;
+          const deg = NEIGH4_LEN[u];
+          for (let k = 0; k < deg; k++) {
+            const v = NEIGH4_IDX[base + k];
+            if (g[v] === -1 && genCompId[v] === -1) {
+              genCompId[v] = cid;
+              genQueue[tail++] = v;
+            }
+          }
+        }
+        genCompSize[cid] = tail;
+      }
+      genCompStart[numComps] = writePos;
+      return numComps;
+    }
+
+    // =========================================================================
+    // WINDOW SCORING (Exact O(5) per window; additive for fast Pass-1 deltas)
+    // =========================================================================
+    function scoreWindow(g, wIdx, colorCounts, inNext) {
+      const wBase = wIdx * 5;
+      let col = -1;
+      let cnt = 0;
+
+      for (let k = 0; k < 5; k++) {
+        const v = g[WIN_FLAT[wBase + k]];
+        if (v >= 0) {
+          if (col === -1) { col = v; cnt = 1; }
+          else if (v === col) cnt++;
+          else return 0; // Mixed window
+        }
+      }
+
+      if (cnt <= 1) return PARAMS.winPureBase;
+
+      const onBoard = colorCounts[col];
+      const nextCnt = inNext[col];
+      const avail = onBoard + nextCnt;
+
+      if (cnt === 2) {
+        let s;
+        if (onBoard >= 5) s = PARAMS.w2OnBoard5;
+        else if (avail >= 5) s = PARAMS.w2Avail5;
+        else if (avail === 4) s = PARAMS.w2Avail4;
+        else s = PARAMS.w2LowBase;
+        s += nextCnt * PARAMS.w2NextBonus;
+        return s;
+      }
+
+      if (cnt === 3) {
+        if (onBoard >= 5) return PARAMS.w3OnBoard5 + nextCnt * PARAMS.w3OnBoard5Next;
+        if (avail >= 5) return PARAMS.w3Avail5 + nextCnt * PARAMS.w3Avail5Next;
+        if (avail === 4) return PARAMS.w3Avail4 + nextCnt * PARAMS.w3Avail4Next;
+        return PARAMS.w3LowBase;
+      }
+
+      if (cnt === 4) {
+        if (onBoard >= 5) return PARAMS.w4OnBoard5 + nextCnt * PARAMS.w4OnBoard5Next;
+        if (avail >= 5) return PARAMS.w4Avail5 + (nextCnt - 1) * PARAMS.w4Avail5ExtraNext;
+        return PARAMS.w4LowBase;
+      }
+
+      return 0;
+    }
+
+    function evaluateAllWindows(g, colorCounts, inNext) {
+      let total = 0;
+      for (let w = 0; w < NUM_WINDOWS; w++) {
+        total += scoreWindow(g, w, colorCounts, inNext);
+      }
+      return total;
+    }
+
+    // =========================================================================
+    // PASS 2: DEEP STRUCTURAL, REACHABILITY & ADVERSARIAL FRAGILITY EVALUATOR
+    // =========================================================================
+    let tarjanTimer = 0;
+    let tarjanFragSum = 0;
+    let tarjanMainSize = 0;
+    let tarjanSecondSize = 0;
+    let tarjanGridRef = null;
+
+    function tarjanEvalDfs(u, parent) {
+      evDisc[u] = evLow[u] = ++tarjanTimer;
+      evSub[u] = 1;
+      let detachedSum = 0;
+      let maxDetached = 0;
+
+      const base = u * 4;
+      const deg = NEIGH4_LEN[u];
+      for (let k = 0; k < deg; k++) {
+        const v = NEIGH4_IDX[base + k];
+        if (tarjanGridRef[v] !== -1 || v === parent) continue;
+        if (evDisc[v] === 0) {
+          tarjanEvalDfs(v, u);
+          evSub[u] += evSub[v];
+          if (evLow[v] < evLow[u]) evLow[u] = evLow[v];
+          if (parent === -1) {
+            if (evSub[v] > maxDetached) maxDetached = evSub[v];
+          } else if (evLow[v] >= evDisc[u]) {
+            detachedSum += evSub[v];
+            if (evSub[v] > maxDetached) maxDetached = evSub[v];
+          }
+        } else if (evDisc[v] < evLow[u]) {
+          evLow[u] = evDisc[v];
+        }
+      }
+
+      const largestPiece = parent === -1
+        ? maxDetached
+        : ((tarjanMainSize - 1 - detachedSum) > maxDetached ? (tarjanMainSize - 1 - detachedSum) : maxDetached);
+      const newMax = largestPiece > tarjanSecondSize ? largestPiece : tarjanSecondSize;
+      const addedLoss = (tarjanMainSize - 1) - newMax;
+      if (addedLoss > 0) tarjanFragSum += addedLoss;
+    }
+
+    function countSparesOutsideW(g, col, tc, wBase) {
+      if (tc < 0) return 0;
+      let total = evSpareBuf[col * MAX_COMPS + tc];
+      if (total === 0) return 0;
+      for (let k = 0; k < 5; k++) {
+        const idx = WIN_FLAT[wBase + k];
+        if (g[idx] !== col) continue;
+        const base = idx * 4;
+        const deg = NEIGH4_LEN[idx];
+        for (let d = 0; d < deg; d++) {
+          if (evCompId[NEIGH4_IDX[base + d]] === tc) {
+            total--;
+            break;
+          }
+        }
+      }
+      return total;
+    }
+
+    // Exact <= 6 permutation survival probability when E <= 3 and no clear was made
+    function exactEndgameSurvivalProb(g, nextCols, totalEmpty) {
+      let n = 0;
+      for (let i = 0; i < CELLS; i++) {
+        if (g[i] === -1) egEmpty[n++] = i;
+      }
+      if (n === 1) {
+        const e0 = egEmpty[0];
+        g[e0] = nextCols[0];
+        const ok = findClearedFromCell(g, e0, null) >= 5;
+        g[e0] = -1;
+        return ok ? 1.0 : 0.0;
+      }
+      if (n === 2) {
+        const e0 = egEmpty[0], e1 = egEmpty[1];
+        const c0 = nextCols[0], c1 = nextCols[1];
+        let surv = 0;
+        g[e0] = c0; g[e1] = c1;
+        if (findClearedFromCell(g, e0, null) >= 5 || findClearedFromCell(g, e1, null) >= 5) surv++;
+        g[e0] = c1; g[e1] = c0;
+        if (findClearedFromCell(g, e0, null) >= 5 || findClearedFromCell(g, e1, null) >= 5) surv++;
+        g[e0] = -1; g[e1] = -1;
+        return surv * 0.5;
+      }
+      if (n === 3) {
+        const e0 = egEmpty[0], e1 = egEmpty[1], e2 = egEmpty[2];
+        const c0 = nextCols[0], c1 = nextCols[1], c2 = nextCols[2];
+        const perms = [
+          c0, c1, c2,  c0, c2, c1,
+          c1, c0, c2,  c1, c2, c0,
+          c2, c0, c1,  c2, c1, c0
+        ];
+        let surv = 0;
+        for (let p = 0; p < 18; p += 3) {
+          g[e0] = perms[p]; g[e1] = perms[p + 1]; g[e2] = perms[p + 2];
+          if (findClearedFromCell(g, e0, null) >= 5 ||
+              findClearedFromCell(g, e1, null) >= 5 ||
+              findClearedFromCell(g, e2, null) >= 5) {
+            surv++;
+          }
+        }
+        g[e0] = -1; g[e1] = -1; g[e2] = -1;
+        return surv / 6.0;
+      }
+      return 1.0;
+    }
+
+    function evaluateStructure(g, colorCounts, inNext, nextCols, checkEndgame) {
+      // 1. Empty space connected components
+      evCompId.fill(-1);
+      let numComps = 0;
+      let totalEmpty = 0;
+      let maxComp = 0;
+      let secondMax = 0;
+      let mainComp = 0;
+      let mainRoot = -1;
+
+      for (let i = 0; i < CELLS; i++) {
+        if (g[i] !== -1) continue;
+        totalEmpty++;
+        if (evCompId[i] !== -1) continue;
+
+        const cid = numComps++;
+        let head = 0;
+        let tail = 0;
+        evQueue[tail++] = i;
+        evCompId[i] = cid;
+
+        while (head < tail) {
+          const u = evQueue[head++];
+          const base = u * 4;
+          const deg = NEIGH4_LEN[u];
+          for (let k = 0; k < deg; k++) {
+            const v = NEIGH4_IDX[base + k];
+            if (g[v] === -1 && evCompId[v] === -1) {
+              evCompId[v] = cid;
+              evQueue[tail++] = v;
+            }
+          }
+        }
+        evCompSize[cid] = tail;
+        if (tail > maxComp) {
+          secondMax = maxComp;
+          maxComp = tail;
+          mainComp = cid;
+          mainRoot = i;
+        } else if (tail > secondMax) {
+          secondMax = tail;
+        }
+      }
+
+      if (totalEmpty === 0) return -PARAMS.endgameDeathPenalty;
+
+      let val = 0;
+      const fragWeight = PARAMS.fragBase;
+
+      // Existing fragmentation
+      if (numComps > 1) {
+        val -= (1.0 - maxComp / totalEmpty) * fragWeight;
+        val -= (numComps - 1) * PARAMS.fragIslandBase;
+      }
+
+      // Exact 1-ball Tarjan articulation-point fragmentation risk (scaled to 3-spawn expectation)
+      if (PARAMS.wArticFrag > 0 && maxComp > 1 && totalEmpty > 1) {
+        evDisc.fill(0);
+        tarjanTimer = 0;
+        tarjanFragSum = 0;
+        tarjanMainSize = maxComp;
+        tarjanSecondSize = secondMax;
+        tarjanGridRef = g;
+        tarjanEvalDfs(mainRoot, -1);
+        if (tarjanFragSum > 0) {
+          const spawnN = totalEmpty < 3 ? totalEmpty : 3;
+          const expFragFrac = (spawnN / totalEmpty) * (tarjanFragSum / (totalEmpty - 1));
+          val -= expFragFrac * fragWeight * PARAMS.wArticFrag;
+        }
+      }
+
+      // 2. Per-cell local mobility, buried balls (depth 1 & depth >= 2), and component spare counts
+      evSpareBuf.fill(0);
+      evBuriedMask.fill(0);
+      const isoEmptyPen = PARAMS.isoEmptyBase;
+      const buriedPen = PARAMS.buriedBase;
+      let buriedCount = 0;
+
+      for (let i = 0; i < CELLS; i++) {
+        const base = i * 4;
+        const deg = NEIGH4_LEN[i];
+        const col = g[i];
+
+        if (col === -1) {
+          let emptyDeg = 0;
+          for (let k = 0; k < deg; k++) {
+            if (g[NEIGH4_IDX[base + k]] === -1) emptyDeg++;
+          }
+          if (emptyDeg === 0) val -= isoEmptyPen;
+        } else {
+          const cBase = col * MAX_COMPS;
+          let c0 = -1, c1 = -1, c2 = -1, en = 0;
+          for (let k = 0; k < deg; k++) {
+            const v = NEIGH4_IDX[base + k];
+            if (g[v] === -1) {
+              en++;
+              const cid = evCompId[v];
+              if (cid !== c0 && cid !== c1 && cid !== c2) {
+                evSpareBuf[cBase + cid]++;
+                if (c0 === -1) c0 = cid;
+                else if (c1 === -1) c1 = cid;
+                else c2 = cid;
+              }
+            }
+          }
+          if (en === 0) {
+            val -= buriedPen;
+            evBuriedMask[i] = 1;
+            buriedCount++;
+          }
+        }
+      }
+
+      // O(1)-per-buried-ball check for deep burial (depth >= 2: all 4 neighbors also buried)
+      if (buriedCount > 0 && PARAMS.buriedDepth2Extra > 0) {
+        const d2Pen = PARAMS.buriedDepth2Extra;
+        for (let i = 0; i < CELLS; i++) {
+          if (evBuriedMask[i] === 0) continue;
+          const base = i * 4;
+          const deg = NEIGH4_LEN[i];
+          let hasMovableNeighbor = false;
+          for (let k = 0; k < deg; k++) {
+            if (evBuriedMask[NEIGH4_IDX[base + k]] === 0) {
+              hasMovableNeighbor = true;
+              break;
+            }
+          }
+          if (!hasMovableNeighbor) val -= d2Pen;
+        }
+      }
+
+      // 3. Exact component-matched reachability for 4-lines and 3-lines
+      const curStamp = ++evSlotStampId;
+      let completableCount = 0;
+
+      for (let w = 0; w < NUM_WINDOWS; w++) {
+        const wBase = w * 5;
+        let col = -1;
+        let cnt = 0;
+        let e1 = -1;
+        let e2 = -1;
+        let mixed = false;
+
+        for (let k = 0; k < 5; k++) {
+          const ci = WIN_FLAT[wBase + k];
+          const v = g[ci];
+          if (v === -1) {
+            if (e1 === -1) e1 = ci;
+            else e2 = ci;
+          } else if (col === -1) {
+            col = v;
+            cnt = 1;
+          } else if (v === col) {
+            cnt++;
+          } else {
+            mixed = true;
+            break;
+          }
+        }
+
+        if (mixed || cnt < 3) continue;
+        const onBoard = colorCounts[col];
+        const nextCnt = inNext[col];
+
+        if (cnt === 4) {
+          const tc = evCompId[e1];
+          if (onBoard >= 5) {
+            const spares = countSparesOutsideW(g, col, tc, wBase);
+            if (spares > 0) {
+              val += PARAMS.threat4Base + (nextCnt > 0 ? PARAMS.threat4NextBonus : 0);
+              if (spares >= 2) val += PARAMS.threat4ExtraSpareBase;
+
+              let eDeg = 0;
+              const eBase = e1 * 4;
+              const eLen = NEIGH4_LEN[e1];
+              for (let d = 0; d < eLen; d++) {
+                if (g[NEIGH4_IDX[eBase + d]] === -1) eDeg++;
+              }
+              if (eDeg >= 2) val += PARAMS.threat4OpenSlotBonus;
+
+              if (evSlotStamp[e1] !== curStamp) {
+                evSlotStamp[e1] = curStamp;
+                completableCount++;
+              }
+            } else {
+              val -= PARAMS.trapped4Base;
+            }
+          } else if (onBoard === 4 && nextCnt > 0 && numComps > 1) {
+            if (tc === mainComp) val += PARAMS.mainComp4Base;
+            else val -= PARAMS.sideComp4Base;
+          }
+        } else if (cnt === 3 && onBoard >= 5) {
+          const c1 = evCompId[e1];
+          const c2 = evCompId[e2];
+          const sp1 = countSparesOutsideW(g, col, c1, wBase);
+          const sp2 = c1 === c2 ? sp1 : countSparesOutsideW(g, col, c2, wBase);
+          if (sp1 > 0 && sp2 > 0) {
+            val += PARAMS.threat3Base;
+            if (c1 === c2 && sp1 >= 2) val += PARAMS.threat3SameCompBase;
+          } else {
+            val -= PARAMS.trapped3Base;
+          }
+        }
+      }
+
+      if (completableCount >= 2) {
+        val += PARAMS.multiThreatBase;
+      }
+
+      // 4. Exact endgame survival when E <= 3 (all <= 6 spawn permutations)
+      if (checkEndgame && totalEmpty <= 3 && nextCols) {
+        const pSurv = exactEndgameSurvivalProb(g, nextCols, totalEmpty);
+        val -= PARAMS.endgameDeathPenalty * (1.0 - pSurv);
+      }
+
+      return val;
+    }
+
+    // =========================================================================
+    // PHASE 1: FAST O(140) CLEARING MOVE FINDER + DETERMINISTIC CLEAR-CHAIN DFS
+    // =========================================================================
+    function findAllClearingMoves(g) {
+      computeGenComponents(g);
+      const targets = [];
+      const marked = new Uint8Array(CELLS * NUM_COLORS);
+
+      for (let w = 0; w < NUM_WINDOWS; w++) {
+        const wBase = w * 5;
+        let emptyIdx = -1;
+        let emptyCnt = 0;
+        let col = -1;
+        let ok = true;
+
+        for (let p = 0; p < 5; p++) {
+          const ci = WIN_FLAT[wBase + p];
+          const v = g[ci];
+          if (v === -1) {
+            emptyCnt++;
+            if (emptyCnt > 1) { ok = false; break; }
+            emptyIdx = ci;
+          } else if (col === -1) {
+            col = v;
+          } else if (v !== col) {
+            ok = false;
+            break;
+          }
+        }
+
+        if (ok && emptyCnt === 1 && col >= 0) {
+          const key = emptyIdx * NUM_COLORS + col;
+          if (!marked[key]) {
+            marked[key] = 1;
+            targets.push(emptyIdx, col);
+          }
+        }
+      }
+
+      if (targets.length === 0) return [];
+
+      const moves = [];
+      for (let t = 0; t < targets.length; t += 2) {
+        const to = targets[t];
+        const col = targets[t + 1];
+        const targetCid = genCompId[to];
+
+        for (let from = 0; from < CELLS; from++) {
+          if (g[from] !== col) continue;
+          let adj = false;
+          const base = from * 4;
+          const deg = NEIGH4_LEN[from];
+          for (let k = 0; k < deg; k++) {
+            const v = NEIGH4_IDX[base + k];
+            if (g[v] === -1 && genCompId[v] === targetCid) { adj = true; break; }
+          }
+          if (!adj) continue;
+
+          g[from] = -1;
+          g[to] = col;
+          const clrCnt = findClearedFromCell(g, to, null);
+          g[to] = -1;
+          g[from] = col;
+
+          if (clrCnt >= 5) moves.push({ from, to, clrCnt });
+        }
+      }
+      return moves;
+    }
+
+    let clearNodesUsed = 0;
+
+    function searchClearChain(g, colorCounts, emptyCount, inNext, nextCols, depth, clearedSoFar, precomputedClears) {
+      clearNodesUsed++;
+      const clearMoves = precomputedClears || findAllClearingMoves(g);
+
+      if (clearMoves.length === 0 || depth >= CONFIG.maxClearChainDepth || clearNodesUsed >= CONFIG.maxClearChainNodes) {
+        const leafVal =
+          clearedSoFar * PARAMS.clearBallValue +
+          evaluateAllWindows(g, colorCounts, inNext) +
+          evaluateStructure(g, colorCounts, inNext, nextCols, false);
+        return { score: leafVal, firstMove: null };
+      }
+
+      if (clearMoves.length > 1) {
+        clearMoves.sort((a, b) => b.clrCnt - a.clrCnt);
+      }
+
+      let bestScore = -Infinity;
+      let bestMove = clearMoves[0];
+
+      for (let m = 0; m < clearMoves.length; m++) {
+        if (clearNodesUsed >= CONFIG.maxClearChainNodes && m > 0) break;
+        const mv = clearMoves[m];
+        const col = g[mv.from];
+
+        g[mv.from] = -1;
+        g[mv.to] = col;
+        const clearedList = [];
+        findClearedFromCell(g, mv.to, clearedList);
+        const cSize = clearedList.length;
+        for (let k = 0; k < cSize; k++) g[clearedList[k]] = -1;
+        colorCounts[col] -= cSize;
+
+        const sub = searchClearChain(g, colorCounts, emptyCount + cSize, inNext, nextCols, depth + 1, clearedSoFar + cSize, null);
+
+        colorCounts[col] += cSize;
+        for (let k = 0; k < cSize; k++) g[clearedList[k]] = col;
+        g[mv.to] = -1;
+        g[mv.from] = col;
+
+        if (sub.score > bestScore) {
+          bestScore = sub.score;
+          bestMove = mv;
+        }
+      }
+
+      return { score: bestScore, firstMove: bestMove };
+    }
+    // Identify balls whose removal could liberate a trapped 5th ball of a 4-line
+    function markTrappedSpareRescues(g, colorCounts) {
+      rescueFromMask.fill(0);
+      evSpareBuf.fill(0);
+
+      for (let i = 0; i < CELLS; i++) {
+        const col = g[i];
+        if (col < 0) continue;
+        const base = i * 4;
+        const deg = NEIGH4_LEN[i];
+        const cBase = col * MAX_COMPS;
+        let c0 = -1, c1 = -1, c2 = -1;
+        for (let k = 0; k < deg; k++) {
+          const v = NEIGH4_IDX[base + k];
+          if (g[v] === -1) {
+            const cid = genCompId[v];
+            if (cid !== c0 && cid !== c1 && cid !== c2) {
+              evSpareBuf[cBase + cid]++;
+              if (c0 === -1) c0 = cid;
+              else if (c1 === -1) c1 = cid;
+              else c2 = cid;
+            }
+          }
+        }
+      }
+
+      let trappedColorBits = 0;
+      for (let w = 0; w < NUM_WINDOWS; w++) {
+        const wBase = w * 5;
+        let col = -1, cnt = 0, e1 = -1, mixed = false;
+        for (let k = 0; k < 5; k++) {
+          const ci = WIN_FLAT[wBase + k];
+          const v = g[ci];
+          if (v === -1) {
+            if (e1 === -1) e1 = ci;
+            else { mixed = true; break; }
+          } else if (col === -1) { col = v; cnt = 1; }
+          else if (v === col) cnt++;
+          else { mixed = true; break; }
+        }
+        if (mixed || cnt !== 4 || colorCounts[col] < 5) continue;
+
+        const tc = genCompId[e1];
+        let spares = evSpareBuf[col * MAX_COMPS + tc];
+        for (let k = 0; k < 5; k++) {
+          const ci = WIN_FLAT[wBase + k];
+          if (g[ci] !== col) continue;
+          const b = ci * 4;
+          const d = NEIGH4_LEN[ci];
+          for (let j = 0; j < d; j++) {
+            if (genCompId[NEIGH4_IDX[b + j]] === tc) { spares--; break; }
+          }
+        }
+        if (spares <= 0) trappedColorBits |= (1 << col);
+      }
+
+      if (trappedColorBits === 0) return false;
+
+      let any = false;
+      for (let i = 0; i < CELLS; i++) {
+        const col = g[i];
+        if (col < 0 || ((trappedColorBits & (1 << col)) === 0)) continue;
+        // Check if this ball of the trapped color is currently buried (0 empty neighbors)
+        const base = i * 4;
+        const deg = NEIGH4_LEN[i];
+        let en = 0;
+        for (let k = 0; k < deg; k++) {
+          if (g[NEIGH4_IDX[base + k]] === -1) { en = 1; break; }
+        }
+        if (en === 0) {
+          for (let k = 0; k < deg; k++) {
+            const nb = NEIGH4_IDX[base + k];
+            if (g[nb] >= 0) { rescueFromMask[nb] = 1; any = true; }
+          }
+        }
+      }
+      return any;
+    }
+
+    // =========================================================================
+    // SELECTIVE 2-PLY TACTICAL BRIDGE LOOKAHEAD (Toggleable)
+    // =========================================================================
+    let laTarjanTimer = 0;
+    let laGridRef = null;
+
+    function laTarjanDfs(u, parent) {
+      laDisc[u] = laLow[u] = ++laTarjanTimer;
+      let children = 0;
+      const base = u * 4;
+      const deg = NEIGH4_LEN[u];
+      for (let k = 0; k < deg; k++) {
+        const v = NEIGH4_IDX[base + k];
+        if (laGridRef[v] !== -1 || v === parent) continue;
+        if (laDisc[v] === 0) {
+          children++;
+          laTarjanDfs(v, u);
+          if (laLow[v] < laLow[u]) laLow[u] = laLow[v];
+          if (parent !== -1 && laLow[v] >= laDisc[u]) laIsCut[u] = 1;
+        } else if (laDisc[v] < laLow[u]) {
+          laLow[u] = laDisc[v];
+        }
+      }
+      if (parent === -1 && children > 1) laIsCut[u] = 1;
+    }
+
+       function minCutCellsOnPath(g, startBall, targetEmpty) {
+      // 1. Find one shortest empty path from startBall's neighbors to targetEmpty
+      laPathDist.fill(255); // reused as parent pointer (255 = unvisited, 254 = root)
+      let head = 0;
+      let tail = 0;
+
+      const sBase = startBall * 4;
+      const sDeg = NEIGH4_LEN[startBall];
+      for (let k = 0; k < sDeg; k++) {
+        const v = NEIGH4_IDX[sBase + k];
+        if (g[v] !== -1) continue;
+        if (v === targetEmpty) return 0;
+        laPathDist[v] = 254;
+        laQueue[tail++] = v;
+      }
+
+      let found = false;
+      while (head < tail) {
+        const u = laQueue[head++];
+        const base = u * 4;
+        const deg = NEIGH4_LEN[u];
+        for (let k = 0; k < deg; k++) {
+          const v = NEIGH4_IDX[base + k];
+          if (g[v] !== -1 || laPathDist[v] !== 255) continue;
+          laPathDist[v] = u;
+          if (v === targetEmpty) { found = true; break; }
+          laQueue[tail++] = v;
+        }
+        if (found) break;
+      }
+      if (!found) return 99;
+
+      // 2. Collect only articulation points lying on this path (necessary condition for a separator)
+      let candLen = 0;
+      let cur = laPathDist[targetEmpty];
+      while (cur !== 254 && cur !== 255) {
+        if (laIsCut[cur] === 1) laDeque[candLen++] = cur;
+        cur = laPathDist[cur];
+      }
+      if (candLen === 0) return 0;
+
+      // 3. Verify each candidate actually disconnects startBall from targetEmpty
+      let trueCuts = 0;
+      for (let i = 0; i < candLen; i++) {
+        const blocked = laDeque[i];
+        laPathDist.fill(0); // reused as visited flag
+        laPathDist[blocked] = 1;
+        head = 0;
+        tail = 0;
+
+        for (let k = 0; k < sDeg; k++) {
+          const v = NEIGH4_IDX[sBase + k];
+          if (g[v] !== -1 || laPathDist[v] !== 0) continue;
+          laPathDist[v] = 1;
+          laQueue[tail++] = v;
+        }
+
+        let reachable = false;
+        while (head < tail) {
+          const u = laQueue[head++];
+          const base = u * 4;
+          const deg = NEIGH4_LEN[u];
+          for (let k = 0; k < deg; k++) {
+            const v = NEIGH4_IDX[base + k];
+            if (g[v] !== -1 || laPathDist[v] !== 0) continue;
+            if (v === targetEmpty) { reachable = true; break; }
+            laPathDist[v] = 1;
+            laQueue[tail++] = v;
+          }
+          if (reachable) break;
+        }
+
+        if (!reachable) trueCuts++;
+      }
+
+      return trueCuts;
+    }
+    function computeLookaheadBonus(g, colorCounts, emptyCount, inNext) {
+      if (emptyCount <= 3) return 0;
+
+      // 1. Find all 4-line target slots (k=4, m=0, onBoard>=5)
+      const targets = [];
+      laTargetMark.fill(0);
+      for (let w = 0; w < NUM_WINDOWS; w++) {
+        const wBase = w * 5;
+        let emptyIdx = -1, emptyCnt = 0, col = -1, ok = true;
+        for (let p = 0; p < 5; p++) {
+          const ci = WIN_FLAT[wBase + p];
+          const v = g[ci];
+          if (v === -1) {
+            emptyCnt++;
+            if (emptyCnt > 1) { ok = false; break; }
+            emptyIdx = ci;
+          } else if (col === -1) { col = v; }
+          else if (v !== col) { ok = false; break; }
+        }
+        if (ok && emptyCnt === 1 && col >= 0 && colorCounts[col] >= 5) {
+          const key = emptyIdx * NUM_COLORS + col;
+          if (!laTargetMark[key]) {
+            laTargetMark[key] = 1;
+            targets.push(emptyIdx, col);
+          }
+        }
+      }
+      if (targets.length === 0) return 0;
+
+      // 2. Empty components + articulation points in lookahead-isolated buffers
+      laCompId.fill(-1);
+      laDisc.fill(0);
+      laIsCut.fill(0);
+      laGridRef = g;
+      let numComps = 0;
+
+      for (let i = 0; i < CELLS; i++) {
+        if (g[i] !== -1 || laCompId[i] !== -1) continue;
+        const cid = numComps++;
+        let head = 0, tail = 0;
+        laQueue[tail++] = i;
+        laCompId[i] = cid;
+        while (head < tail) {
+          const u = laQueue[head++];
+          const base = u * 4;
+          const deg = NEIGH4_LEN[u];
+          for (let k = 0; k < deg; k++) {
+            const v = NEIGH4_IDX[base + k];
+            if (g[v] === -1 && laCompId[v] === -1) {
+              laCompId[v] = cid;
+              laQueue[tail++] = v;
+            }
+          }
+        }
+        if (tail > 1) {
+          laTarjanTimer = 0;
+          laTarjanDfs(i, -1);
+        }
+      }
+
+      // Apples-to-apples pre-clear baseline under ZERO_NEXT (matches vPost)
+      const baseNoNext =
+        evaluateAllWindows(g, colorCounts, ZERO_NEXT) +
+        evaluateStructure(g, colorCounts, ZERO_NEXT, null, false);
+
+      // 3. Evaluate top 2 independent-slot next-turn tactical clears
+      let bestGain1 = 0, bestProb1 = 0, bestTarget1 = -1;
+      let bestGain2 = 0, bestProb2 = 0;
+
+      for (let t = 0; t < targets.length; t += 2) {
+        const to = targets[t];
+        const col = targets[t + 1];
+        const targetCid = laCompId[to];
+        const pTargetSurv = probMissAll(emptyCount, 1, 3 - inNext[col]);
+
+        let bestFrom = -1;
+        let bestFromClr = 0;
+        let bestFromCuts = 99;
+        let bestFromWinVal = Infinity;
+
+        for (let from = 0; from < CELLS; from++) {
+          if (g[from] !== col) continue;
+          let adj = false;
+          const base = from * 4;
+          const deg = NEIGH4_LEN[from];
+          for (let k = 0; k < deg; k++) {
+            const v = NEIGH4_IDX[base + k];
+            if (g[v] === -1 && laCompId[v] === targetCid) { adj = true; break; }
+          }
+          if (!adj) continue;
+
+          g[from] = -1;
+          g[to] = col;
+          const clrCnt = findClearedFromCell(g, to, null);
+          g[to] = -1;
+          g[from] = col;
+          if (clrCnt < 5) continue;
+
+          const cuts = minCutCellsOnPath(g, from, to);
+
+          // Prefer taking an orphan / low-line-value ball over cannibalizing another 3/4-line
+          let fromWinVal = 0;
+          const wf = CELL_WINS[from];
+          for (let k = 0; k < wf.length; k++) {
+            fromWinVal += scoreWindow(g, wf[k], colorCounts, ZERO_NEXT);
+          }
+
+          if (clrCnt > bestFromClr ||
+              (clrCnt === bestFromClr && (cuts < bestFromCuts ||
+                (cuts === bestFromCuts && fromWinVal < bestFromWinVal)))) {
+            bestFrom = from;
+            bestFromClr = clrCnt;
+            bestFromCuts = cuts;
+            bestFromWinVal = fromWinVal;
+          }
+        }
+
+        if (bestFrom === -1) continue;
+
+        // Simulate virtual clear and evaluate post-clear board under ZERO_NEXT
+        g[bestFrom] = -1;
+        g[to] = col;
+        const clearedList = [];
+        findClearedFromCell(g, to, clearedList);
+        const cSize = clearedList.length;
+        for (let k = 0; k < cSize; k++) g[clearedList[k]] = -1;
+        colorCounts[col] -= cSize;
+
+        const vPost =
+          cSize * PARAMS.clearBallValue +
+          evaluateAllWindows(g, colorCounts, ZERO_NEXT) +
+          evaluateStructure(g, colorCounts, ZERO_NEXT, null, false);
+
+        colorCounts[col] += cSize;
+        for (let k = 0; k < cSize; k++) g[clearedList[k]] = col;
+        g[to] = -1;
+        g[bestFrom] = col;
+
+        const gain = vPost - baseNoNext;
+        if (gain <= 0) continue;
+
+        const pPathSurv = bestFromCuts > 0 ? probMissAll(emptyCount - 1, bestFromCuts, 3) : 1.0;
+        const pTotal = pTargetSurv * pPathSurv;
+        const weighted = pTotal * gain;
+
+        if (weighted > bestProb1 * bestGain1) {
+          if (to !== bestTarget1) {
+            bestGain2 = bestGain1;
+            bestProb2 = bestProb1;
+          }
+          bestGain1 = gain;
+          bestProb1 = pTotal;
+          bestTarget1 = to;
+        } else if (to !== bestTarget1 && weighted > bestProb2 * bestGain2) {
+          bestGain2 = gain;
+          bestProb2 = pTotal;
+        }
+      }
+
+      if (bestGain1 <= 0) return 0;
+      const expectedGain = bestProb1 * bestGain1 + (1.0 - bestProb1) * bestProb2 * bestGain2;
+      return PARAMS.lookaheadDiscount * expectedGain;
+    }
+    // =========================================================================
+    // MAIN ENTRY POINT
+    // =========================================================================
+    function insertTopBeam(beam, cap, item) {
+      if (beam.length === cap && item.pass1 <= beam[cap - 1].pass1) return;
+      let lo = 0;
+      let hi = beam.length;
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        if (item.pass1 > beam[mid].pass1) hi = mid;
+        else lo = mid + 1;
+      }
+      beam.splice(lo, 0, item);
+      if (beam.length > cap) beam.pop();
+    }
+
+    function chooseBestMoveImpl(boardArr, nextCols) {
+      rootColorCounts.fill(0);
+      rootInNext.fill(0);
+      let emptyCount = 0;
+
+      for (let i = 0; i < CELLS; i++) {
+        const v = boardArr[i];
+        if (v === null) {
+          grid[i] = -1;
+          emptyCount++;
+        } else {
+          grid[i] = v;
+          rootColorCounts[v]++;
+        }
+      }
+      if (emptyCount === 0) return null;
+
+      for (let k = 0; k < nextCols.length; k++) {
+        rootInNext[nextCols[k]]++;
+      }
+
+      // Phase 1: Deterministic clear-chain search (zero balls spawned)
+      const initialClears = findAllClearingMoves(grid);
+      if (initialClears.length > 0) {
+        clearNodesUsed = 0;
+        const res = searchClearChain(grid, rootColorCounts, emptyCount, rootInNext, nextCols, 0, 0, initialClears);
+        if (res.firstMove) {
+          return { from: res.firstMove.from, to: res.firstMove.to };
+        }
+      }
+
+      // Phase 2 (Pass 1): Fast O(CELL_WINDOWS) incremental scan across all legal moves
+      // Note: findAllClearingMoves already computed root empty components in genComp*
+      const isoCenterWeight = PARAMS.wIsoCenterBase;
+      const mergeBoostVal = PARAMS.mergeBoostBase;
+
+      let baseTotalWin = 0;
+      for (let w = 0; w < NUM_WINDOWS; w++) {
+        const s = scoreWindow(grid, w, rootColorCounts, rootInNext);
+        baseWin[w] = s;
+        baseTotalWin += s;
+      }
+
+      const topK = Math.max(1, PARAMS.pass1TopK | 0);
+      const rescueCap = Math.max(0, PARAMS.pass1RescueSlots | 0);
+      const hasRescues = rescueCap > 0 && markTrappedSpareRescues(grid, rootColorCounts);
+
+      const topBeam = [];
+      const rescueBeam = [];
+      const adjComps = new Int8Array(4);
+
+      for (let from = 0; from < CELLS; from++) {
+        const col = grid[from];
+        if (col < 0) continue;
+
+        let adjLen = 0;
+        const fBase = from * 4;
+        const fDeg = NEIGH4_LEN[from];
+        for (let k = 0; k < fDeg; k++) {
+          const cid = genCompId[NEIGH4_IDX[fBase + k]];
+          if (cid !== -1) {
+            let dup = false;
+            for (let s = 0; s < adjLen; s++) {
+              if (adjComps[s] === cid) { dup = true; break; }
+            }
+            if (!dup) adjComps[adjLen++] = cid;
+          }
+        }
+        if (adjLen === 0) continue;
+
+        const mergeBoost = adjLen >= 2 ? mergeBoostVal : 0;
+        const isRescue = hasRescues && rescueFromMask[from] === 1;
+        const wf = CELL_WINS[from];
+        const wfLen = wf.length;
+
+        grid[from] = -1;
+        for (let a = 0; a < adjLen; a++) {
+          const cid = adjComps[a];
+          const start = genCompStart[cid];
+          const end = start + genCompSize[cid];
+
+          for (let p = start; p < end; p++) {
+            const to = genCompCells[p];
+            grid[to] = col;
+
+            const stamp = ++winStampId;
+            let winVal = baseTotalWin;
+            for (let k = 0; k < wfLen; k++) {
+              const wi = wf[k];
+              winStamp[wi] = stamp;
+              winVal += scoreWindow(grid, wi, rootColorCounts, rootInNext) - baseWin[wi];
+            }
+            const wt = CELL_WINS[to];
+            const wtLen = wt.length;
+            for (let k = 0; k < wtLen; k++) {
+              const wi = wt[k];
+              if (winStamp[wi] !== stamp) {
+                winStamp[wi] = stamp;
+                winVal += scoreWindow(grid, wi, rootColorCounts, rootInNext) - baseWin[wi];
+              }
+            }
+
+            const centerPen = hasSameColorNeighbor8(grid, to, col) ? 0 : CENTER_WEIGHT[to] * isoCenterWeight;
+            const pass1 = winVal + mergeBoost - centerPen;
+            const item = { from, to, winVal, centerPen, pass1, score2: -Infinity };
+
+            insertTopBeam(topBeam, topK, item);
+            if (isRescue) insertTopBeam(rescueBeam, rescueCap, item);
+
+            grid[to] = -1;
+          }
+        }
+        grid[from] = col;
+      }
+
+      if (topBeam.length === 0) return null;
+
+      // Phase 2 (Pass 2): Deep structural, reachability, Tarjan & endgame evaluation on pruned beam
+      const useLookahead = CONFIG.enableLookahead && PARAMS.lookaheadDiscount > 0 && PARAMS.lookaheadBeamWidth > 0;
+      const seenMove = hasRescues ? new Set() : null;
+      const pass2Scored = useLookahead ? [] : null;
+
+      let bestMove = topBeam[0];
+      let bestTotal = -Infinity;
+
+      const evalPass2 = (cand) => {
+        if (seenMove) {
+          const key = cand.from * CELLS + cand.to;
+          if (seenMove.has(key)) return;
+          seenMove.add(key);
+        }
+        const col = grid[cand.from];
+        grid[cand.from] = -1;
+        grid[cand.to] = col;
+        const total = cand.winVal - cand.centerPen +
+          evaluateStructure(grid, rootColorCounts, rootInNext, nextCols, true);
+        grid[cand.to] = -1;
+        grid[cand.from] = col;
+
+        cand.score2 = total;
+        if (total > bestTotal) {
+          bestTotal = total;
+          bestMove = cand;
+        }
+        if (pass2Scored) pass2Scored.push(cand);
+      };
+
+      for (let i = 0; i < topBeam.length; i++) evalPass2(topBeam[i]);
+      for (let i = 0; i < rescueBeam.length; i++) evalPass2(rescueBeam[i]);
+
+      if (!useLookahead || pass2Scored.length <= 1) {
+        return { from: bestMove.from, to: bestMove.to };
+      }
+
+      // Phase 3 (Proposal 2): Selective 2-ply tactical bridge refinement on top Pass-2 candidates
+      pass2Scored.sort((a, b) => b.score2 - a.score2);
+      const laCap = Math.min(pass2Scored.length, Math.max(1, PARAMS.lookaheadBeamWidth | 0));
+      let finalBest = pass2Scored[0];
+      let finalBestScore = -Infinity;
+
+      for (let i = 0; i < laCap; i++) {
+        const cand = pass2Scored[i];
+        const col = grid[cand.from];
+        grid[cand.from] = -1;
+        grid[cand.to] = col;
+        const total = cand.score2 + computeLookaheadBonus(grid, rootColorCounts, emptyCount, rootInNext);
+
+        grid[cand.to] = -1;
+        grid[cand.from] = col;
+
+        if (total > finalBestScore) {
+          finalBestScore = total;
+          finalBest = cand;
+        }
+      }
+
+      return { from: finalBest.from, to: finalBest.to };
+    }
+
+    // Expose PARAMS and CONFIG for external benchmarking & automated weight tuning
+    chooseBestMoveImpl.PARAMS = PARAMS;
+    chooseBestMoveImpl.CONFIG = CONFIG;
+    return chooseBestMoveImpl;
+  })();
+
+  function runAutoplayStep() {
+    if (!autoplayActive || isAnimating || gameOver) return;
+    const chooseMove = engineSelect.value === 'v5' ? chooseBestMoveV5 : chooseBestMoveV4;
+    const move = chooseMove(board, nextColors);
+    if (!move) {
+      stopAutoplay();
+      return;
+    }
+    const path = findPath(board, move.from, move.to);
+    if (!path) {
+      stopAutoplay();
+      return;
+    }
+    executeMove(move.from, move.to, path);
+  }
+
+  function startAutoplay() {
+    if (gameOver) return;
+    autoplayActive = true;
+    autoplayBtn.textContent = 'Stop Autoplay';
+    autoplayBtn.classList.add('active-auto');
+    if (!isAnimating) runAutoplayStep();
+  }
+
+  function stopAutoplay() {
+    autoplayActive = false;
+    if (autoplayTimer) {
+      clearTimeout(autoplayTimer);
+      autoplayTimer = null;
+    }
+    autoplayBtn.textContent = 'Autoplay';
+    autoplayBtn.classList.remove('active-auto');
+  }
+
+  // Settings popup
+  function setSettingsOpen(open) {
+    settingsPopup.hidden = !open;
+    settingsBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  }
+
+  settingsBtn.addEventListener('click', () => {
+    setSettingsOpen(settingsPopup.hidden);
+  });
+
+  document.addEventListener('pointerdown', (e) => {
+    if (!settingsPopup.hidden && !settingsEl.contains(e.target)) setSettingsOpen(false);
+  });
+
+  showCountsChk.addEventListener('change', () => {
+    syncCountBar();
+    saveOptions();
+  });
+
+  engineSelect.addEventListener('change', saveOptions);
+  deterministicChk.addEventListener('change', saveOptions);
+  speedSelect.addEventListener('change', saveOptions);
+
+  // Event listeners
+  undoBtn.addEventListener('click', undoMove);
+  newGameBtn.addEventListener('click', startNewGame);
+  autoplayBtn.addEventListener('click', () => {
+    if (autoplayActive) stopAutoplay();
+    else startAutoplay();
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') setSettingsOpen(false);
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+      e.preventDefault();
+      undoMove();
+    }
+  });
+
+  // Boot
+  loadOptions();
+  syncCountBar();
+  startNewGame();
+})();
+</script>
+</body>
+</html>

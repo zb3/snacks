@@ -2,8 +2,16 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Color Lines 9x9</title>
+<meta name="theme-color" content="#0b1120">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Color Lines">
 <style>
   :root {
     --bg: #0b1120;
@@ -401,7 +409,7 @@
     .c-lightblue { background: radial-gradient(circle at 30% 30%, hsl(205, 90%, 82%) 0%, hsl(205, 85%, 52%) 52%, hsl(210, 70%, 28%) 100%); }
     .c-green     { background: radial-gradient(circle at 30% 30%, hsl(85, 90%, 80%) 0%, hsl(95, 85%, 48%) 52%, hsl(105, 70%, 23%) 100%); }
     .c-grey      { background: radial-gradient(circle at 30% 30%, hsl(213, 25%, 88%) 0%, hsl(213, 22%, 65%) 52%, hsl(215, 25%, 38%) 100%); }
-    
+
     /* Deeper ball shading */
     .ball {
       box-shadow:
@@ -412,7 +420,7 @@
   }
 
 
-  
+
 
   /* Balls appear and disappear by growing/shrinking in the center of the cell.
      No bounce, no translation, no brightness flashes. */
@@ -784,7 +792,8 @@
           <label class="setting-row" for="engineSelect">
             <span>Autoplay engine</span>
             <select id="engineSelect" title="Autoplay engine">
-              <option value="v6">AI V6</option>
+              <option value="v7">AI V7 (slow)</option>
+              <option selected value="v6">AI V6</option>
               <option value="v5">AI V5</option>
               <option value="v4">AI V4</option>
             </select>
@@ -844,7 +853,10 @@
   <div class="status-bar" id="statusBar">Select a ball and click an empty square with a clear path.</div>
 </div>
 
-<script src="cl/colornt.js"></script>
+<script src="colornt.js"></script>
+<script>window.ColorLinesNTupleV6 = window.ColorLinesNTuple;</script>
+<script src="colornt_v2.js"></script>
+<script>window.ColorLinesNTupleV7 = window.ColorLinesNTuple;</script>
 <script>
 (() => {
   'use strict';
@@ -1016,17 +1028,17 @@
       if (raw) opts = JSON.parse(raw);
     } catch (_) {}
     if (!opts || typeof opts !== 'object') opts = {};
-    if (opts.engine === 'v4' || opts.engine === 'v5' || opts.engine === 'v6') engineSelect.value = opts.engine;
+    if (opts.engine === 'v4' || opts.engine === 'v5' || opts.engine === 'v6' || opts.engine === 'v7') engineSelect.value = opts.engine;
     if (typeof opts.deterministic === 'boolean') deterministicChk.checked = opts.deterministic;
     if (typeof opts.showCounts === 'boolean') showCountsChk.checked = opts.showCounts;
     if (opts.speed === 'normal' || opts.speed === 'fast' || opts.speed === 'turbo') speedSelect.value = opts.speed;
     if (opts.theme === 'default' || opts.theme === 'forher') storedTheme = opts.theme;
     themeSelect.value = storedTheme;
-    
+
     // ?theme= URL override if one is present.
     urlTheme = themeFromUrl();
     if (urlTheme) themeSelect.value = urlTheme;
-    
+
     applyTheme(themeSelect.value);
   }
 
@@ -1088,6 +1100,86 @@
       manualMoveCount
     });
     updateUndoBtn();
+  }
+
+  // Persist the game so it survives the browser unloading the tab.
+  const GAME_KEY = 'colorLinesGame';
+
+  function isValidBoard(b) {
+    return Array.isArray(b) && b.length === CELLS &&
+      b.every(c => c === null || (Number.isInteger(c) && c >= 0 && c < NUM_COLORS));
+  }
+
+  function isValidNextColors(n) {
+    return Array.isArray(n) && n.length === 3 &&
+      n.every(c => Number.isInteger(c) && c >= 0 && c < NUM_COLORS);
+  }
+
+  function saveGameState() {
+    try {
+      let b = board, nc = nextColors, sc = score, go = gameOver, rs = rngState;
+      let am = autoMoveCount, mm = manualMoveCount, sel = selectedIdx;
+      let hist = history, re = recordedEntryId;
+      // If unloaded mid-animation, fall back to the state before the move
+      // (the last snapshot) so the restored game is always consistent.
+      if (isAnimating && history.length > 0) {
+        const snap = history[history.length - 1];
+        b = snap.board;
+        nc = snap.nextColors;
+        sc = snap.score;
+        go = snap.gameOver;
+        rs = snap.rngState;
+        am = snap.autoMoveCount || 0;
+        mm = snap.manualMoveCount || 0;
+        sel = null;
+        hist = history.slice(0, -1);
+        re = null;
+      }
+      localStorage.setItem(GAME_KEY, JSON.stringify({
+        board: b,
+        nextColors: nc,
+        score: sc,
+        gameOver: go,
+        rngState: rs,
+        autoMoveCount: am,
+        manualMoveCount: mm,
+        selectedIdx: sel,
+        recordedEntryId: re,
+        history: hist
+      }));
+    } catch (_) {}
+  }
+
+  function restoreGameState() {
+    try {
+      const raw = localStorage.getItem(GAME_KEY);
+      if (!raw) return false;
+      const s = JSON.parse(raw);
+      if (!s || !isValidBoard(s.board) || !isValidNextColors(s.nextColors)) return false;
+      const hist = Array.isArray(s.history)
+        ? s.history.filter(e =>
+            e && isValidBoard(e.board) && isValidNextColors(e.nextColors) &&
+            typeof e.score === 'number' && typeof e.rngState === 'number')
+        : [];
+      board = s.board.slice();
+      nextColors = s.nextColors.slice();
+      score = typeof s.score === 'number' && isFinite(s.score) ? s.score : 0;
+      gameOver = !!s.gameOver;
+      rngState = (typeof s.rngState === 'number' ? s.rngState : 0) >>> 0;
+      autoMoveCount = Number.isInteger(s.autoMoveCount) && s.autoMoveCount >= 0 ? s.autoMoveCount : 0;
+      manualMoveCount = Number.isInteger(s.manualMoveCount) && s.manualMoveCount >= 0 ? s.manualMoveCount : 0;
+      recordedEntryId = typeof s.recordedEntryId === 'string' ? s.recordedEntryId : null;
+      selectedIdx = Number.isInteger(s.selectedIdx) && s.selectedIdx >= 0 &&
+        s.selectedIdx < CELLS && board[s.selectedIdx] !== null ? s.selectedIdx : null;
+      history = hist;
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function notifyGameStateChange() {
+    window.dispatchEvent(new Event('colorlines-state'));
   }
 
   function updateUndoBtn() {
@@ -1382,6 +1474,8 @@
     renderNextColors();
     renderBoard(spawned, null);
     setStatus('Select a ball and click an empty square with a clear path.');
+    saveGameState();
+    notifyGameStateChange();
   }
 
   function undoMove() {
@@ -1409,6 +1503,8 @@
     renderNextColors();
     renderBoard();
     setStatus('Move undone.');
+    saveGameState();
+    notifyGameStateChange();
   }
 
   // Undo every move, returning to the start of the current game without
@@ -1440,6 +1536,8 @@
     renderNextColors();
     renderBoard();
     setStatus('All moves undone.');
+    saveGameState();
+    notifyGameStateChange();
   }
 
   function onCellClick(idx) {
@@ -1571,24 +1669,27 @@
       updateSelectionUI();
     }
 
+    saveGameState();
+    notifyGameStateChange();
+
     if (autoplayActive && !gameOver) {
       autoplayTimer = setTimeout(runAutoplayStep, timings.autoDelay);
     }
   }
 
   // Precompute once at startup (alongside WINDOWS)
-const CELL_WINDOWS = Array.from({ length: CELLS }, () => []);
-for (let wIdx = 0; wIdx < WINDOWS.length; wIdx++) {
-  for (const cellIdx of WINDOWS[wIdx]) CELL_WINDOWS[cellIdx].push(wIdx);
-}
-const CENTER_WEIGHT = new Int8Array(CELLS);
-for (let i = 0; i < CELLS; i++) {
-  const r = (i / SIZE) | 0, c = i % SIZE;
-  CENTER_WEIGHT[i] = 4 - Math.max(Math.abs(r - 4), Math.abs(c - 4));
-}
+  const CELL_WINDOWS = Array.from({ length: CELLS }, () => []);
+  for (let wIdx = 0; wIdx < WINDOWS.length; wIdx++) {
+    for (const cellIdx of WINDOWS[wIdx]) CELL_WINDOWS[cellIdx].push(wIdx);
+  }
+  const CENTER_WEIGHT = new Int8Array(CELLS);
+  for (let i = 0; i < CELLS; i++) {
+    const r = (i / SIZE) | 0, c = i % SIZE;
+    CENTER_WEIGHT[i] = 4 - Math.max(Math.abs(r - 4), Math.abs(c - 4));
+  }
 
-const winStamp = new Int32Array(WINDOWS.length);
-let stampId = 0;
+  const winStamp = new Int32Array(WINDOWS.length);
+  let stampId = 0;
 
 
   function computeEmptyComponents(grid) {
@@ -1665,303 +1766,19 @@ let stampId = 0;
     return cleared;
   }
 
-function scoreWindowV2(grid, w, colorCounts, inNext, urgency) {
-  let col = -1, cnt = 0;
-  for (let k = 0; k < 5; k++) {
-    const v = grid[w[k]];
-    if (v !== null) {
-      if (col === -1) { col = v; cnt = 1; }
-      else if (v === col) cnt++;
-      else return 0;
-    }
-  }
-  if (cnt === 0) return 0;
-  const avail = colorCounts[col] + inNext[col];
-  const nextBonus = inNext[col] > 0 ? 1 : 0;
 
-  if (cnt === 1) return 1;
-  if (cnt === 2) return (13 + nextBonus * 3) * (1 - urgency * 0.35);
-  if (cnt === 3) {
-    let s = 85 + nextBonus * 22;
-    if (avail >= 5) s += 35 + urgency * 55;
-    return s;
-  }
-  if (cnt === 4) {
-    let s = 440 + nextBonus * 70;
-    if (colorCounts[col] >= 5) s += 280 + urgency * 260;
-    else if (avail >= 5) s += 140 + urgency * 120;
-    else s -= urgency * 120;
-    return s;
-  }
-  return 0;
-}
 
-function evaluateAllWindowsV2(grid, colorCounts, inNext, urgency) {
-  let total = 0;
-  for (let i = 0; i < WINDOWS.length; i++) {
-    total += scoreWindowV2(grid, WINDOWS[i], colorCounts, inNext, urgency);
-  }
-  return total;
-}
 
-function emptyOrthCount(grid, idx) {
-  const r = (idx / SIZE) | 0, c = idx % SIZE;
-  let n = 0;
-  if (r > 0 && grid[idx - SIZE] === null) n++;
-  if (r < SIZE - 1 && grid[idx + SIZE] === null) n++;
-  if (c > 0 && grid[idx - 1] === null) n++;
-  if (c < SIZE - 1 && grid[idx + 1] === null) n++;
-  return n;
-}
-
-function isPotentialBridge(grid, idx) {
-  const r = (idx / SIZE) | 0, c = idx % SIZE;
-  const up = r > 0 && grid[idx - SIZE] === null;
-  const dn = r < SIZE - 1 && grid[idx + SIZE] === null;
-  const lt = c > 0 && grid[idx - 1] === null;
-  const rt = c < SIZE - 1 && grid[idx + 1] === null;
-  return (up && dn && !lt && !rt) || (lt && rt && !up && !dn);
-}
-
-function hasSameColorNeighbor(grid, idx, col) {
-  const r = (idx / SIZE) | 0, c = idx % SIZE;
-  for (let dr = -1; dr <= 1; dr++) {
-    const nr = r + dr;
-    if (nr < 0 || nr >= SIZE) continue;
-    for (let dc = -1; dc <= 1; dc++) {
-      if (dr === 0 && dc === 0) continue;
-      const nc = c + dc;
-      if (nc >= 0 && nc < SIZE && grid[nr * SIZE + nc] === col) return true;
-    }
-  }
-  return false;
-}
-
-function evaluateStructureV2(grid, colorCounts, urgency) {
-  const { comp, compSizes } = computeEmptyComponents(grid);
-  let totalEmpty = 0, maxComp = 0;
-  for (let i = 0; i < compSizes.length; i++) {
-    totalEmpty += compSizes[i];
-    if (compSizes[i] > maxComp) maxComp = compSizes[i];
+  function emptyOrthCount(grid, idx) {
+    const r = (idx / SIZE) | 0, c = idx % SIZE;
+    let n = 0;
+    if (r > 0 && grid[idx - SIZE] === null) n++;
+    if (r < SIZE - 1 && grid[idx + SIZE] === null) n++;
+    if (c > 0 && grid[idx - 1] === null) n++;
+    if (c < SIZE - 1 && grid[idx + 1] === null) n++;
+    return n;
   }
 
-  let val = 0;
-  if (totalEmpty > 0) {
-    const ratio = maxComp / totalEmpty;
-    val -= (1 - ratio) * (460 + urgency * 1150);
-    val -= (compSizes.length - 1) * (35 + urgency * 95);
-  }
-
-  const colorCompMask = new Int32Array(NUM_COLORS);
-  for (let i = 0; i < CELLS; i++) {
-    const r = (i / SIZE) | 0, c = i % SIZE;
-    if (grid[i] === null) {
-      let deg = 0;
-      if (r > 0 && grid[i - SIZE] === null) deg++;
-      if (r < SIZE - 1 && grid[i + SIZE] === null) deg++;
-      if (c > 0 && grid[i - 1] === null) deg++;
-      if (c < SIZE - 1 && grid[i + 1] === null) deg++;
-
-      if (deg === 0) val -= 45 * (1 + urgency);
-      else if (deg === 1) val -= 10 * (1 + urgency);
-      else if (deg >= 3) val += 3.5 * (1 + urgency);
-    } else {
-      const col = grid[i];
-      let emptyN = 0;
-      if (r > 0 && grid[i - SIZE] === null)        { emptyN++; colorCompMask[col] |= (1 << comp[i - SIZE]); }
-      if (r < SIZE - 1 && grid[i + SIZE] === null) { emptyN++; colorCompMask[col] |= (1 << comp[i + SIZE]); }
-      if (c > 0 && grid[i - 1] === null)           { emptyN++; colorCompMask[col] |= (1 << comp[i - 1]); }
-      if (c < SIZE - 1 && grid[i + 1] === null)    { emptyN++; colorCompMask[col] |= (1 << comp[i + 1]); }
-      if (emptyN === 0) val -= 14 * (1 + urgency);
-    }
-  }
-
-  const completableSlots = new Set();
-  for (let wIdx = 0; wIdx < WINDOWS.length; wIdx++) {
-    const w = WINDOWS[wIdx];
-    let col = -1, cnt = 0, emptySlot = -1, mixed = false;
-    for (let k = 0; k < 5; k++) {
-      const v = grid[w[k]];
-      if (v === null) emptySlot = w[k];
-      else if (col === -1) { col = v; cnt = 1; }
-      else if (v === col) cnt++;
-      else { mixed = true; break; }
-    }
-    if (!mixed && cnt === 4 && colorCounts[col] > 4) {
-      const targetComp = comp[emptySlot];
-      let reachable = false;
-      if (targetComp >= 0 && targetComp < 31 && (colorCompMask[col] & (1 << targetComp))) {
-        for (let i = 0; i < CELLS; i++) {
-          if (grid[i] !== col) continue;
-          if (i === w[0] || i === w[1] || i === w[2] || i === w[3] || i === w[4]) continue;
-          const r = (i / SIZE) | 0, c = i % SIZE;
-          if ((r > 0 && comp[i - SIZE] === targetComp) ||
-              (r < SIZE - 1 && comp[i + SIZE] === targetComp) ||
-              (c > 0 && comp[i - 1] === targetComp) ||
-              (c < SIZE - 1 && comp[i + 1] === targetComp)) {
-            reachable = true;
-            break;
-          }
-        }
-      }
-      if (reachable) {
-        val += 300 + urgency * 240;
-        completableSlots.add(emptySlot);
-      } else {
-        val -= 140 + urgency * 100;
-      }
-    }
-  }
-
-  // Redundancy bonus: >=2 distinct completable winning slots survive spawns much better
-  if (completableSlots.size >= 2) {
-    val += 220 + urgency * 240;
-  }
-
-  return val;
-}
-
-function chooseBestMoveV2(grid, nextCols) {
-  const { comp, compSizes } = computeEmptyComponents(grid);
-  if (compSizes.length === 0) return null;
-
-  const compCells = compSizes.map(() => []);
-  const colorCounts = new Int8Array(NUM_COLORS);
-  let emptyCount = 0;
-  for (let i = 0; i < CELLS; i++) {
-    if (grid[i] === null) { compCells[comp[i]].push(i); emptyCount++; }
-    else colorCounts[grid[i]]++;
-  }
-
-  // Urgency scales smoothly from 0 (open board) to 1 (crowded endgame)
-  const urgency = Math.max(0, Math.min(1, (45 - emptyCount) / 35));
-
-  const inNext = new Int8Array(NUM_COLORS);
-  for (const c of nextCols) inNext[c]++;
-
-  // Precompute base window scores for O(1) incremental updates
-  const baseWin = new Float64Array(WINDOWS.length);
-  let baseTotalWin = 0;
-  for (let i = 0; i < WINDOWS.length; i++) {
-    const s = scoreWindowV2(grid, WINDOWS[i], colorCounts, inNext, urgency);
-    baseWin[i] = s;
-    baseTotalWin += s;
-  }
-
-  const sim = grid.slice();
-  let bestClearMove = null;
-  let bestClearScore = -Infinity;
-  const topNonClears = [];
-  const TOP_K = 36;
-
-  for (let from = 0; from < CELLS; from++) {
-    const col = grid[from];
-    if (col === null) continue;
-
-    const r = (from / SIZE) | 0, c = from % SIZE;
-    const adjComps = [];
-    const addComp = (idx) => {
-      const cid = comp[idx];
-      if (cid !== -1 && !adjComps.includes(cid)) adjComps.push(cid);
-    };
-    if (r > 0) addComp(from - SIZE);
-    if (r < SIZE - 1) addComp(from + SIZE);
-    if (c > 0) addComp(from - 1);
-    if (c < SIZE - 1) addComp(from + 1);
-    if (adjComps.length === 0) continue;
-
-    const fromOpen = emptyOrthCount(grid, from);
-    const unblockBonus = isPotentialBridge(grid, from) ? (45 + urgency * 160) : 0;
-
-    sim[from] = null;
-
-    for (let a = 0; a < adjComps.length; a++) {
-      const targets = compCells[adjComps[a]];
-      for (let t = 0; t < targets.length; t++) {
-        const to = targets[t];
-        sim[to] = col;
-
-        const cleared = findLinesThrough(sim, to);
-        if (cleared) {
-          for (const ci of cleared) sim[ci] = null;
-          colorCounts[col] -= cleared.size;
-          const postUrgency = Math.max(0, Math.min(1, (45 - (emptyCount + cleared.size)) / 35));
-          const val = 10000 + cleared.size * 500
-            + evaluateAllWindowsV2(sim, colorCounts, inNext, postUrgency)
-            + evaluateStructureV2(sim, colorCounts, postUrgency);
-          colorCounts[col] += cleared.size;
-          for (const ci of cleared) sim[ci] = col;
-
-          if (val > bestClearScore) {
-            bestClearScore = val;
-            bestClearMove = { from, to };
-          }
-        } else if (!bestClearMove) {
-          // Incremental window score
-          stampId++;
-          let winVal = baseTotalWin;
-          const wf = CELL_WINDOWS[from];
-          for (let k = 0; k < wf.length; k++) {
-            const wi = wf[k];
-            winStamp[wi] = stampId;
-            winVal += scoreWindowV2(sim, WINDOWS[wi], colorCounts, inNext, urgency) - baseWin[wi];
-          }
-          const wt = CELL_WINDOWS[to];
-          for (let k = 0; k < wt.length; k++) {
-            const wi = wt[k];
-            if (winStamp[wi] !== stampId) {
-              winStamp[wi] = stampId;
-              winVal += scoreWindowV2(sim, WINDOWS[wi], colorCounts, inNext, urgency) - baseWin[wi];
-            }
-          }
-
-          // Fast local mobility & anti-clutter score for Pass 1
-          const toOpen = emptyOrthCount(sim, to);
-          const deltaOpen = fromOpen - toOpen;
-          let localScore = deltaOpen * (8 + urgency * 24) + unblockBonus;
-          if (!hasSameColorNeighbor(sim, to, col)) {
-            localScore -= CENTER_WEIGHT[to] * (5 + urgency * 14);
-          }
-
-          const pass1 = winVal + localScore;
-          if (topNonClears.length < TOP_K || pass1 > topNonClears[topNonClears.length - 1].pass1) {
-            topNonClears.push({ from, to, winVal, pass1 });
-            topNonClears.sort((x, y) => y.pass1 - x.pass1);
-            if (topNonClears.length > TOP_K) topNonClears.pop();
-          }
-        }
-
-        sim[to] = null;
-      }
-    }
-
-    sim[from] = col;
-  }
-
-  if (bestClearMove) return bestClearMove;
-  if (topNonClears.length === 0) return null;
-
-  // Pass 2: Full connectivity, dead-end, and threat-redundancy evaluation
-  let bestMove = topNonClears[0];
-  let bestTotal = -Infinity;
-  for (const cand of topNonClears) {
-    const col = sim[cand.from];
-    sim[cand.from] = null;
-    sim[cand.to] = col;
-    let total = cand.winVal + evaluateStructureV2(sim, colorCounts, urgency);
-    if (!hasSameColorNeighbor(sim, cand.to, col)) {
-      total -= CENTER_WEIGHT[cand.to] * (5 + urgency * 14);
-    }
-    sim[cand.to] = null;
-    sim[cand.from] = col;
-
-    if (total > bestTotal) {
-      bestTotal = total;
-      bestMove = cand;
-    }
-  }
-  return bestMove;
-}
 
   // ==================== STRATEGY V4 (threat/space-balanced) ====================
   const V4_THREAT_URG_K = 0;     // threat reward multiplier at low empties: 1 + K*urgency^2
@@ -3572,44 +3389,59 @@ function chooseBestMoveV2(grid, nextCols) {
     return chooseBestMoveImpl;
   })();
 
-  // AI V6 (colornt.js) weights are fetched lazily: only when V6 is selected
-  // and autoplay is actually active.
-  let v6WeightsPromise = null;
+  // AI V6 (colornt.js -> model.bin) and AI V7 (colornt_v2.js -> model_v2.bin)
+  // weights are fetched lazily: only when that engine is selected and autoplay
+  // is actually active.
+  const aiWeightsPromises = { v6: null, v7: null };
   let autoplayRunToken = 0;
 
-  function ensureV6WeightsLoaded() {
-    if (ColorLinesNTuple.isLoaded()) return Promise.resolve();
-    if (!v6WeightsPromise) {
-      v6WeightsPromise = ColorLinesNTuple.loadWeights('cl/model.bin').catch((err) => {
-        v6WeightsPromise = null;
+  function aiEngineInfo(engine) {
+    if (engine === 'v6') {
+      return { api: window.ColorLinesNTupleV6, weights: 'model.bin', name: 'AI V6' };
+    }
+    if (engine === 'v7') {
+      return { api: window.ColorLinesNTupleV7, weights: 'model_v2.bin', name: 'AI V7' };
+    }
+    return null;
+  }
+
+  function ensureAiWeightsLoaded(engine) {
+    const info = aiEngineInfo(engine);
+    if (info.api.isLoaded()) return Promise.resolve();
+    if (!aiWeightsPromises[engine]) {
+      aiWeightsPromises[engine] = info.api.loadWeights(info.weights).catch((err) => {
+        aiWeightsPromises[engine] = null;
         throw err;
       });
     }
-    return v6WeightsPromise;
+    return aiWeightsPromises[engine];
   }
 
-  function loadV6AndResume(token) {
-    ensureV6WeightsLoaded().then(() => {
+  function loadAiAndResume(engine, token) {
+    const info = aiEngineInfo(engine);
+    ensureAiWeightsLoaded(engine).then(() => {
       if (!autoplayActive || token !== autoplayRunToken) return;
       autoplayBtn.textContent = 'Stop Autoplay';
       if (!isAnimating) runAutoplayStep();
     }).catch((err) => {
       if (token !== autoplayRunToken) return;
       stopAutoplay();
-      setStatus('Failed to load AI V6 weights: ' + (err && err.message ? err.message : String(err)));
+      setStatus('Failed to load ' + info.name + ' weights: ' + (err && err.message ? err.message : String(err)));
     });
   }
 
   function runAutoplayStep() {
     if (!autoplayActive || isAnimating || gameOver) return;
     let chooseMove;
-    if (engineSelect.value === 'v6') {
-      if (!ColorLinesNTuple.isLoaded()) {
-        loadV6AndResume(autoplayRunToken);
+    const engine = engineSelect.value;
+    if (engine === 'v6' || engine === 'v7') {
+      const info = aiEngineInfo(engine);
+      if (!info.api.isLoaded()) {
+        loadAiAndResume(engine, autoplayRunToken);
         return;
       }
-      chooseMove = ColorLinesNTuple.chooseBestMove;
-    } else if (engineSelect.value === 'v5') {
+      chooseMove = info.api.chooseBestMove;
+    } else if (engine === 'v5') {
       chooseMove = chooseBestMoveV5;
     } else {
       chooseMove = chooseBestMoveV4;
@@ -3633,10 +3465,14 @@ function chooseBestMoveV2(grid, nextCols) {
     autoplayActive = true;
     autoplayBtn.textContent = 'Stop Autoplay';
     autoplayBtn.classList.add('active-auto');
-    if (engineSelect.value === 'v6' && !ColorLinesNTuple.isLoaded()) {
-      autoplayBtn.textContent = 'Loading AI V6…';
-      loadV6AndResume(token);
-      return;
+    const engine = engineSelect.value;
+    if (engine === 'v6' || engine === 'v7') {
+      const info = aiEngineInfo(engine);
+      if (!info.api.isLoaded()) {
+        autoplayBtn.textContent = 'Loading ' + info.name + '…';
+        loadAiAndResume(engine, token);
+        return;
+      }
     }
     if (!isAnimating) runAutoplayStep();
   }
@@ -3770,13 +3606,17 @@ function chooseBestMoveV2(grid, nextCols) {
   // Highscore popup listeners
   hsTabRecent.addEventListener('click', () => setHighscoreTab('recent'));
   hsTabTop.addEventListener('click', () => setHighscoreTab('top'));
-  hsCloseBtn.addEventListener('click', hideHighscorePopup);
+  hsCloseBtn.addEventListener('click', () => {
+    hideHighscorePopup();
+    notifyGameStateChange();
+  });
   hsNewGameBtn.addEventListener('click', startNewGame);
 
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
       setSettingsOpen(false);
       hideHighscorePopup();
+      notifyGameStateChange();
     }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
       e.preventDefault();
@@ -3785,10 +3625,92 @@ function chooseBestMoveV2(grid, nextCols) {
     }
   });
 
+  // Save when the tab is being hidden/unloaded (native-app-like behaviour).
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') saveGameState();
+  });
+  window.addEventListener('pagehide', saveGameState);
+
+  // Lets the service-worker updater know when a reload is safe.
+  window.__colorLinesGame = {
+    isSafeForUpdate() {
+      return !isAnimating && highscoreOverlay.hidden &&
+        (gameOver || (manualMoveCount === 0 && autoMoveCount === 0));
+    }
+  };
+
   // Boot
   loadOptions();
   syncCountBar();
-  startNewGame();
+  if (restoreGameState()) {
+    updateScoreUI();
+    updateUndoBtn();
+    renderNextColors();
+    renderBoard();
+    if (gameOver) {
+      setStatus(`Game Over! Final score: ${score}. You can Undo or start a New Game.`, true);
+    } else {
+      setStatus('Game restored.');
+    }
+  } else {
+    startNewGame();
+  }
+})();
+</script>
+<script>
+(() => {
+  if (!('serviceWorker' in navigator)) return;
+  // Only reload when an existing controller is replaced by a newer SW (an update),
+  // not on the very first install.
+  let hadController = !!navigator.serviceWorker.controller;
+  let reloading = false;
+  let pendingWorker = null;
+
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController || reloading) return;
+    reloading = true;
+    location.reload();
+  });
+
+  // Updates are only applied when doing so won't interrupt a game in progress:
+  // a fresh/untouched board, or a finished game with its popup dismissed.
+  function applyUpdateIfReady() {
+    if (!pendingWorker || reloading) return;
+    const game = window.__colorLinesGame;
+    if (game && !game.isSafeForUpdate()) return;
+    const worker = pendingWorker;
+    pendingWorker = null;
+    worker.postMessage({ type: 'SKIP_WAITING' });
+  }
+  window.addEventListener('colorlines-state', applyUpdateIfReady);
+
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js', { scope: './' }).then((reg) => {
+      const trackWaiting = () => {
+        if (reg.waiting && navigator.serviceWorker.controller) {
+          pendingWorker = reg.waiting;
+          applyUpdateIfReady();
+        }
+      };
+      reg.addEventListener('updatefound', () => {
+        const worker = reg.installing;
+        if (!worker) return;
+        worker.addEventListener('statechange', () => {
+          if (worker.state === 'installed') trackWaiting();
+        });
+      });
+      trackWaiting();
+
+      // Checking for an update only stages the new worker; it is activated
+      // later, when safe.
+      const checkForUpdate = () => { reg.update().then(trackWaiting).catch(() => {}); };
+      checkForUpdate();
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') checkForUpdate();
+      });
+      window.addEventListener('online', checkForUpdate);
+    }).catch(() => {});
+  });
 })();
 </script>
 </body>
